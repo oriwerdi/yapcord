@@ -1,0 +1,3535 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>YapCord</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            yc: {
+              rail: '#1e1f22',
+              sidebar: '#2b2d31',
+              chat: '#313338',
+              hover: '#35373c',
+              active: '#404249',
+              input: '#383a40',
+              panel: '#232428',
+              brand: 'var(--yc-accent, #5865f2)',
+              brandHover: 'var(--yc-accent-hover, #4752c4)',
+              green: '#23a559',
+              yellow: '#f0b232',
+              red: '#da373c',
+              text: '#f2f3f5',
+              muted: '#b5bac1',
+              subtle: '#949ba4',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --yc-accent: #5865f2;
+      --yc-accent-hover: #4752c4;
+      --yc-font-scale: 16px;
+    }
+    html {
+      font-size: var(--yc-font-scale);
+    }
+    body {
+      background-color: #1e1f22;
+      color: #f2f3f5;
+      overflow: hidden;
+      user-select: none;
+    }
+    .selectable {
+      user-select: text;
+    }
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1a1b1e;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #111214;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    /* Server Rail Pill Animation */
+    .server-pill {
+      transition: height 0.2s ease, opacity 0.2s ease;
+    }
+    .server-icon-wrap:hover .server-pill {
+      height: 20px;
+      opacity: 1;
+    }
+    .server-icon-wrap.active .server-pill {
+      height: 40px !important;
+      opacity: 1 !important;
+    }
+    .server-icon-btn {
+      border-radius: 50%;
+      transition: border-radius 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    .server-icon-wrap:hover .server-icon-btn,
+    .server-icon-wrap.active .server-icon-btn {
+      border-radius: 16px;
+    }
+    /* Speaking Ring Pulse */
+    @keyframes speakPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #23a559, 0 0 10px rgba(35, 165, 89, 0.6); }
+      50% { box-shadow: 0 0 0 3px #23a559, 0 0 16px rgba(35, 165, 89, 0.9); }
+    }
+    .speaking-ring {
+      animation: speakPulse 1.2s infinite ease-in-out;
+    }
+    /* Spoiler Tag */
+    .yc-spoiler {
+      background-color: #1e1f22;
+      color: transparent;
+      border-radius: 4px;
+      padding: 0 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .yc-spoiler.revealed {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: inherit;
+    }
+    /* Smooth Fade */
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-pop {
+      animation: popIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- OFFLINE / CONNECTION STATUS BANNER                                    -->
+  <!-- ===================================================================== -->
+  <div id="connection-banner" class="hidden bg-yc-red text-white text-xs font-semibold py-1.5 px-4 text-center z-50 flex items-center justify-center gap-2 shadow-md">
+    <i class="fa-solid fa-triangle-exclamation"></i>
+    <span id="connection-banner-text">Connection lost. Reconnecting to YapCord servers...</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- GLOBAL ANNOUNCEMENT BANNER (ADMIN BROADCAST)                          -->
+  <!-- ===================================================================== -->
+  <div id="announcement-banner" class="hidden bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600 text-white text-xs sm:text-sm font-medium py-2 px-4 z-40 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2 truncate">
+      <span class="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0">Announcement</span>
+      <span id="announcement-text" class="truncate"></span>
+    </div>
+    <button onclick="dismissAnnouncement()" class="text-white/80 hover:text-white p-1 ml-2 shrink-0" title="Dismiss">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATIONS CONTAINER                                         -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- INITIAL LOADING SCREEN                                                -->
+  <!-- ===================================================================== -->
+  <div id="loading-screen" class="fixed inset-0 bg-[#1e1f22] z-50 flex flex-col items-center justify-center p-6">
+    <div class="w-20 h-20 rounded-3xl bg-[var(--yc-accent)] flex items-center justify-center text-white text-4xl shadow-2xl mb-5 animate-bounce">
+      <i class="fa-solid fa-comments"></i>
+    </div>
+    <h1 class="text-2xl font-extrabold tracking-tight text-white mb-1">YapCord</h1>
+    <p id="loading-status" class="text-sm text-yc-muted">Connecting to real-time servers...</p>
+    <div class="w-48 h-1.5 bg-yc-sidebar rounded-full overflow-hidden mt-4">
+      <div class="h-full bg-[var(--yc-accent)] w-2/3 rounded-full animate-pulse"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- AUTHENTICATION SCREEN (USERNAME + PASSWORD ONLY)                      -->
+  <!-- ===================================================================== -->
+  <div id="auth-screen" class="hidden fixed inset-0 bg-gradient-to-br from-[#16171a] via-[#1e1f22] to-[#252736] z-40 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl shadow-2xl p-6 sm:p-8 border border-white/5 modal-pop">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-[var(--yc-accent)] flex items-center justify-center text-white text-2xl shadow-lg mb-3">
+          <i class="fa-solid fa-comments"></i>
+        </div>
+        <h2 id="auth-title" class="text-2xl font-bold text-white">Welcome back to YapCord!</h2>
+        <p id="auth-subtitle" class="text-sm text-yc-muted mt-1">100% free chat, voice & communities. No email required.</p>
+      </div>
+
+      <form id="auth-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-yc-muted mb-1.5">
+            Username <span class="text-yc-red">*</span>
+          </label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-yc-subtle font-bold">@</span>
+            <input type="text" id="auth-username" required minlength="2" maxlength="24" autocomplete="username"
+              placeholder="Enter your username"
+              class="w-full bg-[#1e1f22] text-white rounded-xl pl-8 pr-4 py-3 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none transition" />
+          </div>
+          <p class="text-[11px] text-yc-subtle mt-1">Letters, numbers, underscores & dots allowed.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-yc-muted mb-1.5">
+            Password <span class="text-yc-red">*</span>
+          </label>
+          <div class="relative">
+            <input type="password" id="auth-password" required minlength="6" autocomplete="current-password"
+              placeholder="At least 6 characters"
+              class="w-full bg-[#1e1f22] text-white rounded-xl px-4 py-3 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none transition" />
+            <button type="button" onclick="toggleAuthPassword()" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-yc-subtle hover:text-white text-sm">
+              <i id="auth-eye-icon" class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="auth-error" class="hidden bg-yc-red/20 border border-yc-red/50 text-red-200 text-xs rounded-xl p-3 flex items-start gap-2">
+          <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <button type="submit" id="auth-submit-btn"
+          class="w-full bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white font-semibold py-3 rounded-xl transition shadow-lg flex items-center justify-center gap-2">
+          <span id="auth-submit-text">Log In</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-yc-muted">
+        <div>
+          <span id="auth-switch-prompt">Need an account?</span>
+          <button type="button" id="auth-switch-btn" onclick="toggleAuthMode()" class="text-[var(--yc-accent)] hover:underline font-semibold ml-1">
+            Register
+          </button>
+        </div>
+        <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
+          <i class="fa-solid fa-unlock"></i> 100% Free Forever
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION SHELL                                                -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden flex-1 flex h-full w-full overflow-hidden relative">
+
+    <!-- Mobile Backdrop Overlay -->
+    <div id="mobile-backdrop" onclick="closeMobileDrawers()" class="hidden fixed inset-0 bg-black/60 z-20 lg:hidden"></div>
+
+    <!-- =================================================================== -->
+    <!-- COLUMN 1 & 2 WRAPPER (LEFT DRAWER ON MOBILE)                        -->
+    <!-- =================================================================== -->
+    <div id="left-drawer" class="fixed lg:static inset-y-0 left-0 z-30 flex h-full transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+
+      <!-- 1. FAR-LEFT SERVER RAIL -->
+      <nav aria-label="Servers" class="w-[72px] bg-yc-rail flex flex-col items-center py-3 gap-2 overflow-y-auto no-scrollbar shrink-0 border-r border-black/20">
+        <!-- Home / Direct Messages Button -->
+        <div id="rail-home-wrap" class="server-icon-wrap relative w-full flex items-center justify-center group">
+          <div class="server-pill absolute left-0 w-1 h-0 bg-white rounded-r-full opacity-0"></div>
+          <button onclick="selectHome()" title="Direct Messages & Friends"
+            class="server-icon-btn w-12 h-12 bg-yc-chat group-hover:bg-[var(--yc-accent)] text-yc-text group-hover:text-white flex items-center justify-center text-xl shadow-md relative">
+            <i class="fa-solid fa-comments"></i>
+            <span id="home-unread-badge" class="hidden absolute -bottom-1 -right-1 bg-yc-red text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full border-2 border-yc-rail">0</span>
+          </button>
+        </div>
+
+        <div class="w-8 h-[2px] bg-white/10 rounded-full my-0.5"></div>
+
+        <!-- Dynamic Servers List -->
+        <div id="server-rail-list" class="flex flex-col items-center gap-2 w-full"></div>
+
+        <!-- Add / Join Server Buttons -->
+        <div class="server-icon-wrap relative w-full flex items-center justify-center group mt-1">
+          <button onclick="openModal('create-server-modal')" title="Create a Server"
+            class="server-icon-btn w-12 h-12 bg-yc-chat hover:bg-yc-green text-yc-green hover:text-white flex items-center justify-center text-lg transition">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+
+        <div class="server-icon-wrap relative w-full flex items-center justify-center group">
+          <button onclick="openModal('join-server-modal')" title="Join a Server via Invite"
+            class="server-icon-btn w-12 h-12 bg-yc-chat hover:bg-[var(--yc-accent)] text-yc-muted hover:text-white flex items-center justify-center text-lg transition">
+            <i class="fa-solid fa-compass"></i>
+          </button>
+        </div>
+
+        <!-- Admin Panel Shortcut (Only Visible to OriWerdi / Admins) -->
+        <div id="rail-admin-wrap" class="hidden server-icon-wrap relative w-full flex items-center justify-center group mt-auto pt-2">
+          <button onclick="openSettingsModal('admin')" title="Platform Admin Panel"
+            class="server-icon-btn w-12 h-12 bg-amber-500/20 hover:bg-amber-500 text-amber-400 hover:text-black flex items-center justify-center text-lg transition border border-amber-500/30">
+            <i class="fa-solid fa-shield-halved"></i>
+          </button>
+        </div>
+      </nav>
+
+      <!-- 2. SECONDARY SIDEBAR (CHANNELS OR DIRECT MESSAGES) -->
+      <aside class="w-60 bg-yc-sidebar flex flex-col h-full shrink-0">
+        <!-- Sidebar Top Header -->
+        <div id="sidebar-header" class="h-12 px-4 flex items-center justify-between border-b border-black/25 shadow-sm shrink-0">
+          <!-- Populated dynamically for Server Header or DM Search -->
+        </div>
+
+        <!-- Server Dropdown Menu -->
+        <div id="server-dropdown-menu" class="hidden absolute top-14 left-[80px] w-56 bg-[#111214] rounded-xl shadow-2xl border border-white/10 p-1.5 z-50 text-sm">
+          <button onclick="openInviteModal(); toggleServerDropdown(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-indigo-400 hover:bg-[var(--yc-accent)] hover:text-white font-medium">
+            <span>Invite People</span>
+            <i class="fa-solid fa-user-plus text-xs"></i>
+          </button>
+          <button id="menu-create-channel" onclick="openCreateChannelModal(); toggleServerDropdown(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-yc-muted hover:bg-[var(--yc-accent)] hover:text-white">
+            <span>Create Channel</span>
+            <i class="fa-solid fa-circle-plus text-xs"></i>
+          </button>
+          <button id="menu-create-category" onclick="openCreateCategoryModal(); toggleServerDropdown(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-yc-muted hover:bg-[var(--yc-accent)] hover:text-white">
+            <span>Create Category</span>
+            <i class="fa-solid fa-folder-plus text-xs"></i>
+          </button>
+          <button id="menu-server-settings" onclick="openServerSettingsModal(); toggleServerDropdown(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-yc-muted hover:bg-[var(--yc-accent)] hover:text-white">
+            <span>Server Settings & Roles</span>
+            <i class="fa-solid fa-gear text-xs"></i>
+          </button>
+          <div class="my-1 border-t border-white/10"></div>
+          <button id="menu-leave-server" onclick="leaveCurrentServer(); toggleServerDropdown(false)" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-yc-red hover:bg-yc-red hover:text-white">
+            <span>Leave Server</span>
+            <i class="fa-solid fa-right-from-bracket text-xs"></i>
+          </button>
+          <button id="menu-delete-server" onclick="deleteCurrentServer(); toggleServerDropdown(false)" class="hidden w-full flex items-center justify-between px-3 py-2 rounded-lg text-yc-red hover:bg-yc-red hover:text-white">
+            <span>Delete Server</span>
+            <i class="fa-solid fa-trash text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Scrollable Channels / DMs List -->
+        <div id="sidebar-scroll-content" class="flex-1 overflow-y-auto px-2 py-3 space-y-4">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Active Voice Connection Bar (Shows when connected to a Voice Channel) -->
+        <div id="voice-connected-bar" class="hidden bg-[#232428] border-t border-black/30 p-2.5">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-yc-green animate-pulse shrink-0"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-yc-green leading-tight">Voice Connected</div>
+                <div id="voice-connected-channel-name" class="text-[11px] text-yc-muted truncate">Lounge / YapCord HQ</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="toggleScreenShare()" id="btn-screen-share" title="Share Screen"
+                class="p-1.5 rounded-lg bg-yc-input hover:bg-yc-active text-yc-muted hover:text-white text-xs transition">
+                <i class="fa-solid fa-desktop"></i>
+              </button>
+              <button onclick="leaveVoiceChannel()" title="Disconnect Voice"
+                class="p-1.5 rounded-lg bg-yc-red/20 hover:bg-yc-red text-yc-red hover:text-white text-xs transition">
+                <i class="fa-solid fa-phone-slash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom User Control Bar -->
+        <div class="h-[54px] bg-yc-panel px-2 flex items-center justify-between gap-1 shrink-0 border-t border-black/20">
+          <div onclick="openStatusPicker()" class="flex items-center gap-2 p-1 rounded-lg hover:bg-yc-hover cursor-pointer min-w-0 flex-1">
+            <div class="relative shrink-0">
+              <img id="user-bar-avatar" src="https://placehold.co/64x64/5865f2/ffffff?text=Y" alt="Avatar"
+                class="w-8 h-8 rounded-full object-cover bg-yc-chat" />
+              <span id="user-bar-status-dot" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-yc-green border-2 border-yc-panel"></span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1">
+                <span id="user-bar-name" class="text-xs font-bold text-white truncate">User</span>
+                <span id="user-bar-admin-badge" class="hidden text-[9px] bg-amber-500/20 text-amber-400 border border-amber-500/40 px-1 rounded font-bold">ADMIN</span>
+              </div>
+              <div id="user-bar-custom-status" class="text-[11px] text-yc-subtle truncate">Online</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button id="btn-mic-toggle" onclick="toggleMute()" title="Mute Microphone"
+              class="w-8 h-8 rounded-lg hover:bg-yc-hover text-yc-muted hover:text-white flex items-center justify-center text-sm transition">
+              <i id="icon-mic" class="fa-solid fa-microphone"></i>
+            </button>
+            <button id="btn-deafen-toggle" onclick="toggleDeafen()" title="Deafen Audio"
+              class="w-8 h-8 rounded-lg hover:bg-yc-hover text-yc-muted hover:text-white flex items-center justify-center text-sm transition">
+              <i id="icon-deafen" class="fa-solid fa-headphones"></i>
+            </button>
+            <button onclick="openSettingsModal('account')" title="User Settings"
+              class="w-8 h-8 rounded-lg hover:bg-yc-hover text-yc-muted hover:text-white flex items-center justify-center text-sm transition">
+              <i class="fa-solid fa-gear"></i>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- COLUMN 3: MAIN CHAT / STAGE / FRIENDS AREA                          -->
+    <!-- =================================================================== -->
+    <main class="flex-1 bg-yc-chat flex flex-col h-full min-w-0">
+
+      <!-- Top Channel / View Header -->
+      <header class="h-12 px-3 sm:px-4 flex items-center justify-between border-b border-black/25 shadow-sm shrink-0 gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Mobile Hamburger -->
+          <button onclick="openLeftDrawer()" class="lg:hidden p-2 -ml-1 rounded-lg text-yc-muted hover:text-white hover:bg-yc-hover">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+          <span id="header-icon" class="text-yc-subtle text-lg shrink-0">
+            <i class="fa-solid fa-hashtag"></i>
+          </span>
+          <h1 id="header-title" class="font-bold text-white text-sm sm:text-base truncate">general</h1>
+          <span id="header-divider" class="hidden sm:inline-block w-[1px] h-4 bg-white/15 mx-1"></span>
+          <p id="header-topic" class="hidden sm:block text-xs text-yc-muted truncate max-w-md"></p>
+        </div>
+
+        <!-- Header Action Buttons -->
+        <div id="header-actions" class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <button id="btn-header-voice-join" onclick="joinCurrentVoiceChannel()" class="hidden bg-yc-green hover:bg-emerald-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-volume-high"></i>
+            <span>Join Voice</span>
+          </button>
+
+          <button onclick="toggleNotificationsPref()" id="btn-header-notif" title="Toggle Desktop Notifications"
+            class="p-2 rounded-lg text-yc-muted hover:text-white hover:bg-yc-hover transition">
+            <i class="fa-solid fa-bell"></i>
+          </button>
+
+          <button onclick="togglePinnedDrawer()" id="btn-header-pins" title="Pinned Messages"
+            class="p-2 rounded-lg text-yc-muted hover:text-white hover:bg-yc-hover transition relative">
+            <i class="fa-solid fa-thumbtack"></i>
+            <span id="pin-count-badge" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--yc-accent)]"></span>
+          </button>
+
+          <button onclick="toggleMemberSidebar()" id="btn-header-members" title="Toggle Member List"
+            class="p-2 rounded-lg text-white bg-yc-hover hover:bg-yc-active transition">
+            <i class="fa-solid fa-users"></i>
+          </button>
+
+          <!-- Search Input -->
+          <div class="relative hidden md:block">
+            <input type="text" id="channel-search-input" oninput="handleSearchInput(this.value)" placeholder="Search messages..."
+              class="w-36 focus:w-52 bg-yc-rail text-xs text-white placeholder-yc-subtle rounded-lg pl-2.5 pr-7 py-1.5 border border-transparent focus:border-[var(--yc-accent)] focus:outline-none transition-all" />
+            <i class="fa-solid fa-magnifying-glass absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-yc-subtle"></i>
+          </div>
+        </div>
+      </header>
+
+      <!-- ================================================================= -->
+      <!-- HOME / FRIENDS & DIRECTORY VIEW (WHEN HOME IS SELECTED & NO DM)   -->
+      <!-- ================================================================= -->
+      <div id="home-directory-view" class="hidden flex-1 flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-white/5 flex flex-wrap items-center justify-between gap-3 bg-yc-chat">
+          <div class="flex items-center gap-2">
+            <button onclick="setHomeTab('all')" id="home-tab-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-yc-active text-white">All Users</button>
+            <button onclick="setHomeTab('online')" id="home-tab-online" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-yc-muted hover:bg-yc-hover">Online</button>
+            <button onclick="openModal('create-group-dm-modal')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-yc-green hover:bg-emerald-600 text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-user-group"></i> New Group DM
+            </button>
+          </div>
+          <input type="text" id="directory-search" oninput="renderHomeDirectory()" placeholder="Find a user by username..."
+            class="w-full sm:w-64 bg-yc-rail text-xs text-white rounded-lg px-3 py-2 border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div id="home-directory-list" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 content-start">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- VOICE STAGE VIEW (WHEN A VOICE CHANNEL IS ACTIVE IN MAIN VIEW)    -->
+      <!-- ================================================================= -->
+      <div id="voice-stage-view" class="hidden flex-1 flex flex-col bg-[#1e1f22] overflow-hidden">
+        <div class="flex-1 p-4 sm:p-6 overflow-y-auto flex flex-col items-center justify-center">
+          <!-- Screen Share Preview Container -->
+          <div id="screen-share-container" class="hidden w-full max-w-4xl mb-6 bg-black rounded-2xl overflow-hidden border border-white/10 shadow-2xl relative">
+            <video id="screen-share-video" autoplay playsinline muted class="w-full max-h-[45vh] object-contain bg-black"></video>
+            <div class="absolute top-3 left-3 bg-yc-red text-white text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> LIVE SCREEN SHARE
+            </div>
+            <button onclick="stopScreenShare()" class="absolute top-3 right-3 bg-black/70 hover:bg-yc-red text-white text-xs px-3 py-1.5 rounded-lg">
+              Stop Sharing
+            </button>
+          </div>
+
+          <!-- Voice Participants Grid -->
+          <div id="voice-participants-grid" class="w-full max-w-4xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div id="voice-empty-prompt" class="text-center mt-6">
+            <p class="text-sm text-yc-muted mb-4">Hop in to talk with your browser microphone—no downloads required.</p>
+            <button onclick="joinCurrentVoiceChannel()" id="voice-stage-join-btn"
+              class="bg-yc-green hover:bg-emerald-600 text-white font-semibold px-6 py-3 rounded-xl shadow-lg inline-flex items-center gap-2 transition">
+              <i class="fa-solid fa-microphone"></i> Join Voice Channel
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Voice Controls Bar -->
+        <div class="p-4 bg-yc-panel border-t border-white/5 flex items-center justify-center gap-3">
+          <button onclick="toggleMute()" id="stage-mic-btn" class="w-12 h-12 rounded-full bg-yc-input hover:bg-yc-active text-white flex items-center justify-center text-lg transition" title="Toggle Mic">
+            <i class="fa-solid fa-microphone"></i>
+          </button>
+          <button onclick="toggleDeafen()" id="stage-deafen-btn" class="w-12 h-12 rounded-full bg-yc-input hover:bg-yc-active text-white flex items-center justify-center text-lg transition" title="Toggle Deafen">
+            <i class="fa-solid fa-headphones"></i>
+          </button>
+          <button onclick="toggleScreenShare()" id="stage-screen-btn" class="w-12 h-12 rounded-full bg-yc-input hover:bg-yc-active text-white flex items-center justify-center text-lg transition" title="Share Screen">
+            <i class="fa-solid fa-display"></i>
+          </button>
+          <button onclick="leaveVoiceChannel()" class="w-14 h-12 rounded-full bg-yc-red hover:bg-red-600 text-white flex items-center justify-center text-lg shadow-lg transition" title="Disconnect">
+            <i class="fa-solid fa-phone-slash"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TEXT CHAT VIEW (MESSAGES + COMPOSER)                              -->
+      <!-- ================================================================= -->
+      <div id="text-chat-view" class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
+
+        <!-- Pinned Messages Drawer -->
+        <div id="pinned-drawer" class="hidden absolute top-2 right-3 w-80 sm:w-96 max-h-[70vh] bg-[#2b2d31] border border-white/10 rounded-xl shadow-2xl z-30 flex flex-col overflow-hidden modal-pop">
+          <div class="p-3 bg-[#1e1f22] flex items-center justify-between border-b border-white/10">
+            <span class="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
+              <i class="fa-solid fa-thumbtack text-[var(--yc-accent)]"></i> Pinned Messages
+            </span>
+            <button onclick="togglePinnedDrawer(false)" class="text-yc-muted hover:text-white">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div id="pinned-messages-list" class="p-3 overflow-y-auto space-y-2.5 text-sm">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Search Results Banner -->
+        <div id="search-results-bar" class="hidden bg-[#2b2d31] px-4 py-2 border-b border-white/10 flex items-center justify-between text-xs">
+          <span id="search-results-label" class="text-yc-muted">Filtering messages...</span>
+          <button onclick="clearSearch()" class="text-[var(--yc-accent)] hover:underline font-semibold">Clear Search</button>
+        </div>
+
+        <!-- Scrollable Messages Container -->
+        <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-1 selectable">
+          <!-- Welcome Header + Messages Populated Dynamically -->
+        </div>
+
+        <!-- Typing Indicator Bar -->
+        <div id="typing-indicator-bar" class="h-5 px-4 flex items-center gap-1.5 text-xs text-yc-muted shrink-0">
+          <span id="typing-dots" class="hidden flex gap-0.5">
+            <span class="w-1.5 h-1.5 bg-yc-muted rounded-full animate-bounce"></span>
+            <span class="w-1.5 h-1.5 bg-yc-muted rounded-full animate-bounce" style="animation-delay:0.15s"></span>
+            <span class="w-1.5 h-1.5 bg-yc-muted rounded-full animate-bounce" style="animation-delay:0.3s"></span>
+          </span>
+          <span id="typing-text"></span>
+        </div>
+
+        <!-- Reply Preview Banner -->
+        <div id="reply-preview-bar" class="hidden mx-4 px-3 py-2 bg-[#2b2d31] rounded-t-xl border-t border-x border-white/10 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2 truncate">
+            <i class="fa-solid fa-reply text-[var(--yc-accent)]"></i>
+            <span class="text-yc-muted">Replying to <strong id="reply-target-user" class="text-white">User</strong>:</span>
+            <span id="reply-target-snippet" class="text-yc-subtle truncate"></span>
+          </div>
+          <button onclick="cancelReply()" class="text-yc-muted hover:text-white ml-2">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Attachment / Image URL Preview -->
+        <div id="attachment-preview-bar" class="hidden mx-4 px-3 py-2 bg-[#2b2d31] border-t border-x border-white/10 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2 truncate">
+            <i class="fa-solid fa-image text-emerald-400"></i>
+            <span id="attachment-url-label" class="text-yc-text truncate"></span>
+          </div>
+          <button onclick="clearAttachment()" class="text-yc-red hover:underline ml-2">Remove</button>
+        </div>
+
+        <!-- Message Input Composer -->
+        <div class="px-4 pb-4 pt-1 shrink-0">
+          <div class="bg-yc-input rounded-xl px-3 py-2.5 flex items-end gap-2 shadow-inner border border-white/5 focus-within:border-white/15">
+            <!-- Attach Image URL Button -->
+            <button type="button" onclick="promptImageAttachment()" title="Attach Image URL or GIF"
+              class="w-8 h-8 rounded-full bg-yc-muted/20 hover:bg-yc-muted/30 text-yc-muted hover:text-white flex items-center justify-center shrink-0 transition">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+
+            <textarea id="message-input" rows="1" placeholder="Message #general"
+              onkeydown="handleComposerKeydown(event)"
+              oninput="handleComposerInput(this)"
+              class="flex-1 bg-transparent text-sm text-white placeholder-yc-subtle resize-none max-h-36 focus:outline-none py-1 leading-relaxed"></textarea>
+
+            <!-- Quick Emoji Picker Trigger -->
+            <div class="relative shrink-0">
+              <button type="button" onclick="toggleQuickEmojiPicker()" title="Insert Emoji"
+                class="w-8 h-8 rounded-lg hover:bg-yc-hover text-yc-muted hover:text-amber-300 flex items-center justify-center text-base transition">
+                <i class="fa-regular fa-face-smile"></i>
+              </button>
+              <div id="composer-emoji-popover" class="hidden absolute bottom-11 right-0 bg-[#111214] border border-white/10 rounded-xl p-2 shadow-2xl grid grid-cols-6 gap-1 w-56 z-40">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Send Button -->
+            <button type="button" onclick="sendMessage()" title="Send Message"
+              class="w-8 h-8 rounded-lg bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white flex items-center justify-center text-xs shrink-0 transition">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- COLUMN 4: RIGHT MEMBER LIST SIDEBAR                                 -->
+    <!-- =================================================================== -->
+    <aside id="member-sidebar" class="fixed lg:static inset-y-0 right-0 z-30 w-60 bg-yc-sidebar border-l border-black/20 flex flex-col h-full shrink-0 transform translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div class="h-12 px-4 flex items-center justify-between border-b border-black/25 lg:hidden">
+        <span class="text-xs font-bold uppercase tracking-wider text-yc-muted">Members</span>
+        <button onclick="closeMobileDrawers()" class="text-yc-muted hover:text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="member-list-content" class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS & OVERLAYS                                                     -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. CREATE SERVER MODAL -->
+  <div id="create-server-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xl font-bold text-white">Create Your Server</h3>
+        <button onclick="closeModal('create-server-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-yc-muted mb-5">Your server is where you and your friends hang out. Unlimited channels & members—100% free.</p>
+      <form onsubmit="submitCreateServer(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Server Name</label>
+          <input type="text" id="new-server-name" required maxlength="40" placeholder="e.g. Late Night Yappers"
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Server Icon URL (Optional)</label>
+          <input type="url" id="new-server-icon" placeholder="https://..."
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('create-server-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-yc-muted hover:text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white">Create Server</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. JOIN SERVER BY INVITE MODAL -->
+  <div id="join-server-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xl font-bold text-white">Join a Server</h3>
+        <button onclick="closeModal('join-server-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-yc-muted mb-4">Enter an invite code or full invite link below to join an existing server.</p>
+      <form onsubmit="submitJoinServer(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Invite Link or Code</label>
+          <input type="text" id="join-invite-input" required placeholder="e.g. YAPCORD or https://.../invite/YAPCORD"
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div id="public-servers-discover" class="space-y-2">
+          <div class="text-[11px] font-bold uppercase text-yc-subtle">Available Servers</div>
+          <div id="discover-servers-list" class="max-h-36 overflow-y-auto space-y-1.5"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('join-server-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-yc-muted hover:text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-yc-green hover:bg-emerald-600 text-white">Join Server</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. INVITE PEOPLE MODAL -->
+  <div id="invite-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-lg font-bold text-white">Invite Friends to <span id="invite-server-name">Server</span></h3>
+        <button onclick="closeModal('invite-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-yc-muted mb-4">Share this link or code with anyone—invite links never expire.</p>
+      <div class="bg-[#1e1f22] p-2 rounded-xl flex items-center justify-between gap-2 border border-white/10 mb-3">
+        <input type="text" id="invite-share-url" readonly class="bg-transparent text-xs text-white flex-1 focus:outline-none font-mono px-1" />
+        <button onclick="copyInviteLink()" class="px-3.5 py-1.5 rounded-lg bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white text-xs font-semibold shrink-0">
+          Copy
+        </button>
+      </div>
+      <div class="text-xs text-yc-muted">
+        Invite Code: <strong id="invite-code-display" class="text-white font-mono selectable"></strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. CREATE CHANNEL MODAL -->
+  <div id="create-channel-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-white">Create Channel</h3>
+        <button onclick="closeModal('create-channel-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitCreateChannel(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Channel Type</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer bg-[#1e1f22] p-3 rounded-xl border border-white/10 flex items-center gap-2.5">
+              <input type="radio" name="channel-type" value="text" checked class="accent-[var(--yc-accent)]" />
+              <div>
+                <div class="text-xs font-bold text-white"><i class="fa-solid fa-hashtag mr-1"></i>Text</div>
+                <div class="text-[10px] text-yc-subtle">Chat, images & links</div>
+              </div>
+            </label>
+            <label class="cursor-pointer bg-[#1e1f22] p-3 rounded-xl border border-white/10 flex items-center gap-2.5">
+              <input type="radio" name="channel-type" value="voice" class="accent-[var(--yc-accent)]" />
+              <div>
+                <div class="text-xs font-bold text-white"><i class="fa-solid fa-volume-high mr-1"></i>Voice</div>
+                <div class="text-[10px] text-yc-subtle">Talk & share screen</div>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Channel Name</label>
+          <input type="text" id="new-channel-name" required maxlength="32" placeholder="new-channel"
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Category</label>
+          <select id="new-channel-category" class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:outline-none">
+            <option value="Text Channels">Text Channels</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Topic (Optional)</label>
+          <input type="text" id="new-channel-topic" maxlength="100" placeholder="What is this channel about?"
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('create-channel-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-yc-muted hover:text-white">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white">Create Channel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. CREATE CATEGORY MODAL -->
+  <div id="create-category-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-white">Create Category</h3>
+        <button onclick="closeModal('create-category-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="submitCreateCategory(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-yc-muted mb-1.5">Category Name</label>
+          <input type="text" id="new-category-name" required maxlength="30" placeholder="e.g. Gaming Lounge"
+            class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:border-[var(--yc-accent)] focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('create-category-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-yc-muted">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--yc-accent)] text-white">Add Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. SERVER SETTINGS & ROLES MODAL -->
+  <div id="server-settings-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-2xl max-h-[88vh] rounded-2xl shadow-2xl border border-white/10 flex flex-col overflow-hidden modal-pop">
+      <div class="p-4 bg-[#2b2d31] border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-[var(--yc-accent)]"></i> Server Settings & Custom Roles
+        </h3>
+        <button onclick="closeModal('server-settings-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-6">
+        <!-- Server General Info -->
+        <div class="space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-yc-muted">Server Overview</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-yc-subtle mb-1">Server Name</label>
+              <input type="text" id="edit-server-name" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10" />
+            </div>
+            <div>
+              <label class="block text-xs text-yc-subtle mb-1">Server Icon URL</label>
+              <input type="url" id="edit-server-icon" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10" />
+            </div>
+          </div>
+          <button onclick="saveServerGeneralSettings()" class="px-4 py-2 rounded-xl bg-yc-green hover:bg-emerald-600 text-white text-xs font-semibold">Save Overview</button>
+        </div>
+
+        <hr class="border-white/10" />
+
+        <!-- Custom Roles Manager (Unlimited & Free) -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-yc-muted">Server Roles (Unlimited)</h4>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="new-role-name" placeholder="Role name (e.g. Moderator, VIP)" class="flex-1 min-w-[160px] bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-xs border border-white/10" />
+            <input type="color" id="new-role-color" value="#3ba55d" class="w-10 h-9 rounded-lg bg-[#1e1f22] border border-white/10 cursor-pointer" />
+            <button onclick="createServerRole()" class="px-4 py-2 rounded-xl bg-[var(--yc-accent)] text-white text-xs font-semibold">Add Role</button>
+          </div>
+          <div id="server-roles-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. CREATE GROUP DM MODAL -->
+  <div id="create-group-dm-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-2xl p-6 shadow-2xl border border-white/10 modal-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-white">Create Group DM</h3>
+        <button onclick="closeModal('create-group-dm-modal')" class="text-yc-muted hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3">
+        <input type="text" id="group-dm-name" placeholder="Group Name (e.g. Weekend Squad)"
+          class="w-full bg-[#1e1f22] text-white rounded-xl px-3.5 py-2.5 text-sm border border-white/10 focus:outline-none" />
+        <div class="text-xs font-bold uppercase text-yc-muted">Select Users to Add</div>
+        <div id="group-dm-users-checklist" class="max-h-48 overflow-y-auto space-y-1.5 bg-[#1e1f22] p-2.5 rounded-xl"></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal('create-group-dm-modal')" class="px-4 py-2 rounded-xl text-xs text-yc-muted">Cancel</button>
+          <button onclick="submitCreateGroupDM()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--yc-accent)] text-white">Create Group</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. USER PROFILE POPOVER MODAL -->
+  <div id="user-profile-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#232428] w-full max-w-sm rounded-2xl overflow-hidden shadow-2xl border border-white/10 modal-pop">
+      <div id="profile-modal-banner" class="h-20 bg-gradient-to-r from-indigo-600 to-purple-600 relative">
+        <button onclick="closeModal('user-profile-modal')" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center text-xs hover:bg-black/70">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="px-5 pb-5">
+        <div class="relative -mt-10 mb-3 flex items-end justify-between">
+          <img id="profile-modal-avatar" src="https://placehold.co/96x96/5865f2/ffffff?text=U" class="w-20 h-20 rounded-full border-4 border-[#232428] object-cover bg-[#1e1f22]" />
+          <span id="profile-modal-flair" class="text-xs bg-white/10 px-2.5 py-1 rounded-full text-white font-semibold"></span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 id="profile-modal-displayname" class="text-lg font-bold text-white">Display Name</h3>
+          <span id="profile-modal-admin-badge" class="hidden text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/40 px-2 py-0.5 rounded-full font-bold">
+            <i class="fa-solid fa-shield-halved mr-1"></i>ADMIN
+          </span>
+        </div>
+        <div id="profile-modal-username" class="text-xs text-yc-muted mb-2">@username</div>
+        <div id="profile-modal-status" class="text-xs text-emerald-400 mb-3"></div>
+        <div class="bg-[#1e1f22] rounded-xl p-3 mb-4">
+          <div class="text-[10px] font-bold uppercase text-yc-subtle mb-1">About Me</div>
+          <p id="profile-modal-bio" class="text-xs text-yc-text whitespace-pre-wrap">Just yapping on YapCord!</p>
+        </div>
+        <!-- Assign Server Role (If server owner/admin) -->
+        <div id="profile-modal-role-assign" class="hidden mb-4">
+          <label class="block text-[10px] font-bold uppercase text-yc-subtle mb-1">Server Role</label>
+          <select id="profile-modal-role-select" onchange="assignMemberRoleFromModal()" class="w-full bg-[#1e1f22] text-white text-xs rounded-xl px-3 py-2 border border-white/10"></select>
+        </div>
+        <button id="profile-modal-dm-btn" class="w-full py-2.5 rounded-xl bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white text-xs font-semibold flex items-center justify-center gap-2">
+          <i class="fa-solid fa-message"></i> Send Direct Message
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. FULL USER SETTINGS & ADMIN PANEL MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-[#1e1f22] z-50 flex flex-col md:flex-row overflow-hidden">
+    <!-- Left Settings Navigation -->
+    <div class="w-full md:w-64 bg-[#2b2d31] p-4 md:p-6 flex md:flex-col justify-between border-b md:border-b-0 md:border-r border-black/20 overflow-x-auto shrink-0">
+      <div class="flex md:flex-col gap-1.5">
+        <div class="hidden md:block text-[11px] font-bold uppercase tracking-wider text-yc-subtle px-2.5 mb-1">User Settings</div>
+        <button onclick="switchSettingsTab('account')" id="stab-account" class="settings-tab-btn px-3 py-2 rounded-lg text-xs font-semibold text-left bg-yc-active text-white whitespace-nowrap">
+          <i class="fa-solid fa-user-pen w-5"></i> My Account
+        </button>
+        <button onclick="switchSettingsTab('appearance')" id="stab-appearance" class="settings-tab-btn px-3 py-2 rounded-lg text-xs font-semibold text-left text-yc-muted hover:bg-yc-hover whitespace-nowrap">
+          <i class="fa-solid fa-palette w-5"></i> Appearance & Flair
+        </button>
+        <button onclick="switchSettingsTab('voice')" id="stab-voice" class="settings-tab-btn px-3 py-2 rounded-lg text-xs font-semibold text-left text-yc-muted hover:bg-yc-hover whitespace-nowrap">
+          <i class="fa-solid fa-microphone-lines w-5"></i> Voice & Audio
+        </button>
+        <button onclick="switchSettingsTab('notifications')" id="stab-notifications" class="settings-tab-btn px-3 py-2 rounded-lg text-xs font-semibold text-left text-yc-muted hover:bg-yc-hover whitespace-nowrap">
+          <i class="fa-solid fa-bell w-5"></i> Notifications & Sounds
+        </button>
+        <button onclick="switchSettingsTab('admin')" id="stab-admin" class="hidden settings-tab-btn px-3 py-2 rounded-lg text-xs font-semibold text-left text-amber-400 hover:bg-amber-500/10 whitespace-nowrap mt-0 md:mt-3 border border-amber-500/30">
+          <i class="fa-solid fa-shield-halved w-5"></i> Admin Panel
+        </button>
+      </div>
+
+      <div class="flex md:flex-col gap-2 items-center md:items-stretch">
+        <button onclick="logoutUser()" class="px-3 py-2 rounded-lg text-xs font-semibold text-yc-red hover:bg-yc-red/10 text-left whitespace-nowrap">
+          <i class="fa-solid fa-right-from-bracket w-5"></i> Log Out
+        </button>
+        <button onclick="closeModal('settings-modal')" class="px-3 py-2 rounded-lg text-xs font-semibold bg-yc-input text-white hover:bg-yc-active text-center whitespace-nowrap">
+          ESC / Close
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Settings Content Pane -->
+    <div class="flex-1 bg-[#313338] overflow-y-auto p-5 sm:p-8">
+      <div class="max-w-2xl mx-auto">
+
+        <!-- TAB: MY ACCOUNT -->
+        <div id="spane-account" class="settings-pane space-y-6">
+          <h2 class="text-xl font-bold text-white">My Account</h2>
+          <div class="bg-[#232428] rounded-2xl p-5 border border-white/5 space-y-4">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <img id="settings-avatar-preview" src="https://placehold.co/96x96/5865f2/ffffff?text=Y" class="w-20 h-20 rounded-full object-cover border-2 border-[var(--yc-accent)]" />
+              <div class="flex-1 w-full space-y-2">
+                <label class="block text-xs font-bold uppercase text-yc-muted">Avatar Image URL or Preset</label>
+                <input type="url" id="settings-avatar-url" oninput="document.getElementById('settings-avatar-preview').src = this.value || 'https://placehold.co/96x96/5865f2/ffffff?text=Y'"
+                  placeholder="https://..." class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-xs border border-white/10" />
+                <div class="flex flex-wrap gap-1.5 pt-1" id="avatar-presets-row"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold uppercase text-yc-muted mb-1">Display Name</label>
+                <input type="text" id="settings-display-name" maxlength="32" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-yc-muted mb-1">Online Presence</label>
+                <select id="settings-presence" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10">
+                  <option value="online">Online</option>
+                  <option value="idle">Idle</option>
+                  <option value="dnd">Do Not Disturb</option>
+                  <option value="invisible">Invisible</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-1">Custom Status</label>
+              <input type="text" id="settings-custom-status" maxlength="60" placeholder="What are you up to?" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-1">About Me / Bio</label>
+              <textarea id="settings-bio" rows="3" maxlength="200" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10"></textarea>
+            </div>
+
+            <button onclick="saveAccountSettings()" class="px-5 py-2.5 rounded-xl bg-yc-green hover:bg-emerald-600 text-white text-xs font-bold shadow">
+              Save Profile Changes
+            </button>
+          </div>
+
+          <!-- Change Password Card -->
+          <div class="bg-[#232428] rounded-2xl p-5 border border-white/5 space-y-3">
+            <h3 class="text-sm font-bold text-white">Change Password</h3>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="password" id="settings-new-password" minlength="6" placeholder="New password (min 6 chars)" class="flex-1 bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-sm border border-white/10" />
+              <button onclick="updateUserPassword()" class="px-4 py-2 rounded-xl bg-[var(--yc-accent)] hover:bg-[var(--yc-accent-hover)] text-white text-xs font-semibold">
+                Update Password
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: APPEARANCE & FLAIR (100% FREE UNLOCKED) -->
+        <div id="spane-appearance" class="hidden settings-pane space-y-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xl font-bold text-white">Appearance & Customization</h2>
+            <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-full font-bold">All Themes & Flairs Free</span>
+          </div>
+
+          <div class="bg-[#232428] rounded-2xl p-5 border border-white/5 space-y-5">
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-2">Theme Accent Color</label>
+              <div class="flex flex-wrap gap-3" id="accent-swatches"></div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-2">Message Display Density</label>
+              <div class="grid grid-cols-2 gap-3">
+                <button onclick="setMessageDensity('cozy')" id="density-cozy-btn" class="p-3 rounded-xl border border-[var(--yc-accent)] bg-[#1e1f22] text-left">
+                  <div class="text-xs font-bold text-white">Cozy</div>
+                  <div class="text-[11px] text-yc-subtle">Modern spacious layout with avatars</div>
+                </button>
+                <button onclick="setMessageDensity('compact')" id="density-compact-btn" class="p-3 rounded-xl border border-white/10 bg-[#1e1f22] text-left">
+                  <div class="text-xs font-bold text-white">Compact</div>
+                  <div class="text-[11px] text-yc-subtle">IRC-style dense message rows</div>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-2">Font Scaling (<span id="font-scale-label">100%</span>)</label>
+              <input type="range" min="14" max="19" value="16" oninput="setFontScale(this.value)" class="w-full accent-[var(--yc-accent)]" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-2">Free Profile Flair Badge</label>
+              <div class="flex flex-wrap gap-2" id="flair-picker-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: VOICE & AUDIO -->
+        <div id="spane-voice" class="hidden settings-pane space-y-6">
+          <h2 class="text-xl font-bold text-white">Voice & Audio Settings</h2>
+          <div class="bg-[#232428] rounded-2xl p-5 border border-white/5 space-y-4">
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-1">Input Microphone Device</label>
+              <select id="voice-input-select" class="w-full bg-[#1e1f22] text-white rounded-xl px-3 py-2.5 text-sm border border-white/10">
+                <option value="default">Default Browser Microphone</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-bold uppercase text-yc-muted">Mic Test & Live Input Meter</label>
+                <button onclick="toggleMicTest()" id="btn-mic-test" class="px-3 py-1 rounded-lg bg-[var(--yc-accent)] text-white text-xs font-semibold">
+                  Start Mic Test
+                </button>
+              </div>
+              <div class="w-full h-3 bg-[#1e1f22] rounded-full overflow-hidden p-0.5">
+                <div id="mic-test-meter-bar" class="h-full bg-yc-green rounded-full transition-all duration-75" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-yc-muted mb-1">Input Mode</label>
+              <div class="grid grid-cols-2 gap-3">
+                <button onclick="setVoiceMode('vad')" id="vmode-vad" class="p-3 rounded-xl border border-[var(--yc-accent)] bg-[#1e1f22] text-left">
+                  <div class="text-xs font-bold text-white">Voice Activity</div>
+                  <div class="text-[11px] text-yc-subtle">Auto-detects when you speak</div>
+                </button>
+                <button onclick="setVoiceMode('ptt')" id="vmode-ptt" class="p-3 rounded-xl border border-white/10 bg-[#1e1f22] text-left">
+                  <div class="text-xs font-bold text-white">Push to Talk (Spacebar)</div>
+                  <div class="text-[11px] text-yc-subtle">Hold Space when not typing</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: NOTIFICATIONS & SOUNDS -->
+        <div id="spane-notifications" class="hidden settings-pane space-y-6">
+          <h2 class="text-xl font-bold text-white">Notifications & Sounds</h2>
+          <div class="bg-[#232428] rounded-2xl p-5 border border-white/5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-white">Desktop Browser Notifications</div>
+                <div class="text-xs text-yc-subtle">Show system popups for new DMs and @mentions</div>
+              </div>
+              <button onclick="requestDesktopNotifications()" class="px-3.5 py-2 rounded-xl bg-[var(--yc-accent)] text-white text-xs font-semibold">
+                Enable Browser Alerts
+              </button>
+            </div>
+            <hr class="border-white/10" />
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold text-white">Synthesized UI & Message Sounds</div>
+                <div class="text-xs text-yc-subtle">Built-in Web Audio chimes for messages & voice join/leave</div>
+              </div>
+              <input type="checkbox" id="toggle-sound-fx" checked onchange="state.prefs.sounds = this.checked; savePrefsLocal()" class="w-5 h-5 accent-[var(--yc-accent)]" />
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button onclick="playSoundFX('message')" class="px-3 py-1.5 rounded-lg bg-[#1e1f22] hover:bg-yc-hover text-xs text-yc-muted">Test Message Chime</button>
+              <button onclick="playSoundFX('join')" class="px-3 py-1.5 rounded-lg bg-[#1e1f22] hover:bg-yc-hover text-xs text-yc-muted">Test Voice Join</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: ADMIN PANEL (ORIWERDI / ADMINS ONLY) -->
+        <div id="spane-admin" class="hidden settings-pane space-y-6">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-xl font-bold text-amber-400 flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved"></i> YapCord Platform Admin Panel
+              </h2>
+              <p class="text-xs text-yc-muted">Full administrative control over users, servers, and global broadcasts.</p>
+            </div>
+          </div>
+
+          <!-- Global Broadcast Announcement -->
+          <div class="bg-[#232428] rounded-2xl p-4 border border-amber-500/30 space-y-3">
+            <div class="text-xs font-bold uppercase text-amber-400">Global System Announcement</div>
+            <div class="flex gap-2">
+              <input type="text" id="admin-announcement-input" placeholder="Broadcast a live banner to all connected users..."
+                class="flex-1 bg-[#1e1f22] text-white rounded-xl px-3 py-2 text-xs border border-white/10" />
+              <button onclick="sendGlobalAnnouncement()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs">Broadcast</button>
+              <button onclick="clearGlobalAnnouncement()" class="px-3 py-2 rounded-xl bg-yc-input text-yc-muted hover:text-white text-xs">Clear</button>
+            </div>
+          </div>
+
+          <!-- Platform Users Directory -->
+          <div class="bg-[#232428] rounded-2xl p-4 border border-white/5 space-y-3">
+            <div class="text-xs font-bold uppercase text-yc-muted">Registered Users (<span id="admin-user-count">0</span>)</div>
+            <div id="admin-users-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
+          </div>
+
+          <!-- All Servers Management -->
+          <div class="bg-[#232428] rounded-2xl p-4 border border-white/5 space-y-3">
+            <div class="text-xs font-bold uppercase text-yc-muted">All Platform Servers (<span id="admin-server-count">0</span>)</div>
+            <div id="admin-servers-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. IMAGE LIGHTBOX MODAL -->
+  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="hidden fixed inset-0 bg-black/85 z-[60] flex items-center justify-center p-4 cursor-zoom-out">
+    <img id="lightbox-img" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain" />
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODULAR FIREBASE & APPLICATION LOGIC                                  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInWithCustomToken,
+      signInAnonymously,
+      onAuthStateChanged,
+      updatePassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      getDocs,
+      serverTimestamp,
+      arrayUnion,
+      arrayRemove
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION (firebaseConfig.js equivalent)
+    // Replace the fallback placeholders below with your own Firebase project
+    // keys if hosting externally on GitHub Pages, Vercel, or Netlify.
+    // =========================================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const firebaseConfig = (typeof __firebase_config !== "undefined" && __firebase_config)
+      ? JSON.parse(__firebase_config)
+      : DEFAULT_FIREBASE_CONFIG;
+
+    const appId = typeof __app_id !== "undefined" ? __app_id : "yapcord-web-v1";
+
+    // Initialize Firebase App, Auth, and Cloud Firestore
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // Strict Artifact-Scoped Firestore Helpers (Rule 1 Compliant)
+    const pubCol = (name) => collection(db, "artifacts", appId, "public", "data", name);
+    const pubDoc = (name, id) => doc(db, "artifacts", appId, "public", "data", name, id);
+
+    // =========================================================================
+    // 2. CENTRALIZED APPLICATION STATE
+    // =========================================================================
+    const state = {
+      authMode: "login", // 'login' | 'register'
+      currentUser: null, // Firebase Auth User
+      profile: null,     // Firestore user profile doc
+      usersMap: {},      // uid -> user profile
+      servers: [],       // All servers user is a member of (or all for Admin)
+      allServers: [],    // All servers on platform
+      channels: [],      // Channels for active server
+      messages: [],      // Messages for active channel or DM
+      dms: [],           // Direct message threads
+      invites: [],       // Server invite records
+      appConfig: null,   // Global platform config & announcements
+
+      // Active Navigation
+      viewMode: "server", // 'server' | 'home'
+      activeServerId: null,
+      activeChannelId: null,
+      activeDmId: null,
+      homeTab: "all",
+
+      // Messaging UI State
+      replyTo: null,
+      pendingAttachment: null,
+      searchQuery: "",
+      unreadCount: 0,
+      unsubs: [],
+
+      // Voice & WebRTC State
+      voiceChannelId: null,
+      voiceServerId: null,
+      localStream: null,
+      screenStream: null,
+      audioContext: null,
+      analyser: null,
+      isMuted: false,
+      isDeafened: false,
+      isSpeaking: false,
+      voiceMode: "vad", // 'vad' | 'ptt'
+      micTestActive: false,
+
+      // Client Preferences (persisted in localStorage)
+      prefs: {
+        accent: "#5865f2",
+        accentHover: "#4752c4",
+        density: "cozy",
+        fontScale: 16,
+        sounds: true,
+        desktopNotifs: false
+      }
+    };
+
+    window.state = state;
+
+    // =========================================================================
+    // 3. UTILITIES, AUDIO SYNTHESIZER & MARKDOWN PARSER
+    // =========================================================================
+    const QUICK_EMOJIS = ["👍", "❤️", "😂", "🔥", "😮", "😢", "🎉", "💯", "👀", "🚀", "💀", "✨"];
+    const AVATAR_PRESETS = [
+      "https://placehold.co/128x128/5865f2/ffffff?text=YC",
+      "https://placehold.co/128x128/23a559/ffffff?text=GG",
+      "https://placehold.co/128x128/eb459e/ffffff?text=YAP",
+      "https://placehold.co/128x128/f0b232/1e1f22?text=VIP",
+      "https://placehold.co/128x128/00a8fc/ffffff?text=PRO",
+      "https://placehold.co/128x128/da373c/ffffff?text=MOD"
+    ];
+    const ACCENT_THEMES = [
+      { name: "Blurple", hex: "#5865f2", hover: "#4752c4" },
+      { name: "Emerald", hex: "#23a559", hover: "#1c8748" },
+      { name: "Rose", hex: "#eb459e", hover: "#c93584" },
+      { name: "Amber", hex: "#f59e0b", hover: "#d97706" },
+      { name: "Cyan", hex: "#06b6d4", hover: "#0891b2" },
+      { name: "Crimson", hex: "#ef4444", hover: "#dc2626" }
+    ];
+    const PROFILE_FLAIRS = [
+      "None",
+      "🎙️ Master Yapper",
+      "⚡ Early Supporter",
+      "🎮 Gamer",
+      "🦉 Night Owl",
+      "👑 Community Legend",
+      "🚀 Builder"
+    ];
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        info: "bg-[#111214] border-white/15 text-white",
+        success: "bg-emerald-950/95 border-emerald-500/40 text-emerald-200",
+        error: "bg-red-950/95 border-red-500/40 text-red-200"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium flex items-center gap-2.5 modal-pop ${colors[type] || colors.info}`;
+      const icon = type === "success" ? "fa-circle-check text-emerald-400" : type === "error" ? "fa-circle-exclamation text-red-400" : "fa-circle-info text-indigo-400";
+      toast.innerHTML = `<i class="fa-solid ${icon}"></i><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.25s ease";
+        setTimeout(() => toast.remove(), 250);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Built-in Web Audio Synthesizer (zero external audio URLs needed)
+    window.playSoundFX = function(type = "message") {
+      if (!state.prefs.sounds || state.isDeafened) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const now = ctx.currentTime;
+
+        if (type === "message") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === "join") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.09);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === "leave") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(349.23, now + 0.09);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+      } catch (e) {
+        // Ignore audio autoplay block
+      }
+    };
+
+    // Rich Markdown & Code Block Parser
+    function formatMessageMarkdown(rawText) {
+      let text = escapeHtml(rawText);
+
+      // Multi-line Code Blocks ```code```
+      text = text.replace(/```([\s\S]*?)```/g, (_, code) => {
+        const clean = code.trim();
+        return `<div class="my-1.5 bg-[#1e1f22] border border-white/10 rounded-lg overflow-hidden">
+          <div class="px-3 py-1 bg-black/30 text-[10px] text-yc-subtle flex justify-between items-center">
+            <span>CODE</span>
+            <button onclick="copySnippetText(this)" data-code="${escapeHtml(clean)}" class="hover:text-white">Copy</button>
+          </div>
+          <pre class="p-3 text-xs font-mono text-emerald-300 overflow-x-auto"><code>${clean}</code></pre>
+        </div>`;
+      });
+
+      // Inline Code `code`
+      text = text.replace(/`([^`\n]+)`/g, '<code class="bg-[#1e1f22] text-amber-300 font-mono text-xs px-1.5 py-0.5 rounded">$1</code>');
+
+      // Spoilers ||text||
+      text = text.replace(/\|\|([^|\n]+)\|\|/g, '<span onclick="this.classList.toggle(\'revealed\')" class="yc-spoiler" title="Click to reveal spoiler">$1</span>');
+
+      // Bold **text**
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-white">$1</strong>');
+
+      // Italic *text*
+      text = text.replace(/\*([^*]+)\*/g, '<em class="italic">$1</em>');
+
+      // Strikethrough ~~text~~
+      text = text.replace(/~~([^~]+)~~/g, '<del class="line-through text-yc-subtle">$1</del>');
+
+      // Blockquotes > text
+      text = text.replace(/^&gt;\s?(.*)$/gm, '<div class="border-l-4 border-yc-muted/40 pl-3 text-yc-muted my-0.5">$1</div>');
+
+      // Clickable Links
+      text = text.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline break-all">$1</a>');
+
+      // @Mentions Highlight
+      text = text.replace(/@([a-zA-Z0-9_.]+)/g, '<span class="bg-[var(--yc-accent)]/25 text-indigo-300 font-semibold px-1 rounded">@$1</span>');
+
+      return text.replace(/\n/g, "<br>");
+    }
+
+    window.copySnippetText = function(btn) {
+      const code = btn.getAttribute("data-code");
+      const el = document.createElement("textarea");
+      el.value = code;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand("copy");
+      document.body.removeChild(el);
+      showToast("Code copied to clipboard!", "success");
+    };
+
+    function formatTimestamp(ts) {
+      if (!ts) return "Just now";
+      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      const now = new Date();
+      const isToday = date.toDateString() === now.toDateString();
+      const timeStr = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return isToday ? `Today at ${timeStr}` : `${date.toLocaleDateString()} ${timeStr}`;
+    }
+
+    function updateTabTitle() {
+      document.title = state.unreadCount > 0 ? `(${state.unreadCount}) YapCord` : "YapCord";
+    }
+
+    window.addEventListener("focus", () => {
+      state.unreadCount = 0;
+      updateTabTitle();
+    });
+
+    window.addEventListener("online", () => {
+      document.getElementById("connection-banner").classList.add("hidden");
+    });
+    window.addEventListener("offline", () => {
+      document.getElementById("connection-banner").classList.remove("hidden");
+    });
+
+    // =========================================================================
+    // 4. PREFERENCES & THEME PERSISTENCE (localStorage)
+    // =========================================================================
+    function loadPrefsLocal() {
+      try {
+        const saved = JSON.parse(localStorage.getItem("yapcord_prefs"));
+        if (saved) Object.assign(state.prefs, saved);
+      } catch (e) {}
+      applyAppearancePrefs();
+    }
+
+    window.savePrefsLocal = function() {
+      try {
+        localStorage.setItem("yapcord_prefs", JSON.stringify(state.prefs));
+      } catch (e) {}
+    };
+
+    function applyAppearancePrefs() {
+      document.documentElement.style.setProperty("--yc-accent", state.prefs.accent);
+      document.documentElement.style.setProperty("--yc-accent-hover", state.prefs.accentHover);
+      document.documentElement.style.setProperty("--yc-font-scale", `${state.prefs.fontScale}px`);
+      const scalePct = Math.round((state.prefs.fontScale / 16) * 100);
+      const label = document.getElementById("font-scale-label");
+      if (label) label.textContent = `${scalePct}%`;
+    }
+
+    // =========================================================================
+    // 5. AUTHENTICATION & AUTOMATIC DATABASE SEEDING + ORIWERDI ADMIN
+    // =========================================================================
+    function usernameToSynthEmail(username) {
+      const clean = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      return `${clean}@yapcord.local`;
+    }
+
+    window.toggleAuthMode = function() {
+      state.authMode = state.authMode === "login" ? "register" : "login";
+      const isReg = state.authMode === "register";
+      document.getElementById("auth-title").textContent = isReg ? "Create a YapCord Account" : "Welcome back to YapCord!";
+      document.getElementById("auth-submit-text").textContent = isReg ? "Register & Jump In" : "Log In";
+      document.getElementById("auth-switch-prompt").textContent = isReg ? "Already have an account?" : "Need an account?";
+      document.getElementById("auth-switch-btn").textContent = isReg ? "Log In" : "Register";
+      document.getElementById("auth-error").classList.add("hidden");
+    };
+
+    window.toggleAuthPassword = function() {
+      const inp = document.getElementById("auth-password");
+      const icon = document.getElementById("auth-eye-icon");
+      if (inp.type === "password") {
+        inp.type = "text";
+        icon.className = "fa-solid fa-eye-slash";
+      } else {
+        inp.type = "password";
+        icon.className = "fa-solid fa-eye";
+      }
+    };
+
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawUsername = document.getElementById("auth-username").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const errBox = document.getElementById("auth-error");
+      const errText = document.getElementById("auth-error-text");
+      const submitBtn = document.getElementById("auth-submit-btn");
+
+      errBox.classList.add("hidden");
+
+      if (!/^[a-zA-Z0-9._]{2,24}$/.test(rawUsername)) {
+        errText.textContent = "Username must be 2-24 characters using only letters, numbers, dots, or underscores.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const lowerUser = rawUsername.toLowerCase();
+      const synthEmail = usernameToSynthEmail(rawUsername);
+      submitBtn.disabled = true;
+
+      try {
+        // Ensure we have base Firestore read access before checking uniqueness
+        if (!auth.currentUser) {
+          if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+        }
+
+        if (state.authMode === "register") {
+          // Enforce unique username in Firestore
+          const unameDoc = await getDoc(pubDoc("usernames", lowerUser));
+          if (unameDoc.exists()) {
+            throw new Error(`Username "@${rawUsername}" is already taken. Try another!`);
+          }
+
+          const cred = await createUserWithEmailAndPassword(auth, synthEmail, password);
+          await bootstrapUserRecord(cred.user, rawUsername);
+          showToast(`Welcome to YapCord, ${rawUsername}!`, "success");
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, synthEmail, password);
+          await bootstrapUserRecord(cred.user, rawUsername);
+          showToast(`Welcome back, ${rawUsername}!`, "success");
+        }
+      } catch (err) {
+        let msg = err.message || "Authentication failed.";
+        if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
+          msg = "Invalid username or password. Need an account? Click Register below.";
+        } else if (err.code === "auth/email-already-in-use") {
+          msg = "That username is already registered. Switch to Log In!";
+        }
+        errText.textContent = msg;
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Automatically initialize user record, enforce OriWerdi Admin privileges,
+    // and seed YapCord HQ starter server if database is empty.
+    async function bootstrapUserRecord(fbUser, preferredUsername = null) {
+      const emailPrefix = fbUser.email ? fbUser.email.split("@")[0] : "";
+      const rawUsername = preferredUsername || emailPrefix || `yapper_${fbUser.uid.slice(0, 5)}`;
+      const lowerUsername = rawUsername.toLowerCase();
+
+      // Automatic Admin Check for OriWerdi
+      const isOriWerdi = lowerUsername === "oriwerdi";
+
+      const userRef = pubDoc("users", fbUser.uid);
+      const snap = await getDoc(userRef);
+
+      let profileData;
+      if (!snap.exists()) {
+        profileData = {
+          uid: fbUser.uid,
+          username: isOriWerdi ? "OriWerdi" : rawUsername,
+          lowerUsername,
+          displayName: isOriWerdi ? "OriWerdi" : rawUsername,
+          avatar: `https://placehold.co/128x128/${isOriWerdi ? "f59e0b/1e1f22" : "5865f2/ffffff"}?text=${encodeURIComponent(rawUsername.slice(0, 2).toUpperCase())}`,
+          bio: isOriWerdi ? "Founder & Platform Administrator of YapCord." : "Hey there! I am using YapCord.",
+          customStatus: "Ready to yap",
+          presence: "online",
+          flair: isOriWerdi ? "👑 Community Legend" : "None",
+          role: isOriWerdi ? "admin" : "member",
+          isAdmin: isOriWerdi,
+          joinedServers: ["yapcord-hq"],
+          createdAt: serverTimestamp()
+        };
+        await setDoc(userRef, profileData);
+      } else {
+        profileData = snap.data();
+        const updates = { presence: "online" };
+        // Always enforce Admin privileges whenever OriWerdi logs in
+        if (isOriWerdi && (!profileData.isAdmin || profileData.role !== "admin")) {
+          updates.role = "admin";
+          updates.isAdmin = true;
+          updates.username = "OriWerdi";
+          profileData.role = "admin";
+          profileData.isAdmin = true;
+        }
+        await updateDoc(userRef, updates);
+      }
+
+      // Reserve unique username mapping
+      await setDoc(pubDoc("usernames", lowerUsername), {
+        uid: fbUser.uid,
+        username: profileData.username
+      }, { merge: true });
+
+      state.profile = profileData;
+
+      // Auto-initialize required collections & starter YapCord HQ server
+      await ensurePlatformSeeded(fbUser.uid, isOriWerdi);
+    }
+
+    async function ensurePlatformSeeded(uid, isOriWerdi) {
+      // 1. Initialize appConfig document
+      const configRef = pubDoc("appConfig", "global");
+      const configSnap = await getDoc(configRef);
+      if (!configSnap.exists()) {
+        await setDoc(configRef, {
+          appName: "YapCord",
+          announcement: "",
+          initializedAt: serverTimestamp()
+        });
+      }
+
+      // 2. Check if starter "YapCord HQ" server exists
+      const hqRef = pubDoc("servers", "yapcord-hq");
+      const hqSnap = await getDoc(hqRef);
+      if (!hqSnap.exists()) {
+        await setDoc(hqRef, {
+          id: "yapcord-hq",
+          name: "YapCord HQ",
+          icon: "https://placehold.co/128x128/5865f2/ffffff?text=HQ",
+          ownerId: isOriWerdi ? uid : "system",
+          members: [uid],
+          categories: ["Text Channels", "Voice Channels"],
+          roles: [
+            { id: "role-admin", name: "Admin", color: "#f59e0b" },
+            { id: "role-mod", name: "Moderator", color: "#23a559" },
+            { id: "role-yapper", name: "Yapper", color: "#5865f2" }
+          ],
+          memberRoles: isOriWerdi ? { [uid]: "role-admin" } : {},
+          inviteCode: "YAPCORD",
+          createdAt: serverTimestamp()
+        });
+
+        // Create default channels
+        const starterChannels = [
+          { id: "hq-general", serverId: "yapcord-hq", name: "general", type: "text", category: "Text Channels", topic: "Welcome to YapCord HQ! 100% free chat & voice for everyone." },
+          { id: "hq-memes", serverId: "yapcord-hq", name: "memes", type: "text", category: "Text Channels", topic: "Drop your best memes, GIFs, and image links here." },
+          { id: "hq-yapping", serverId: "yapcord-hq", name: "yapping", type: "text", category: "Text Channels", topic: "Non-stop late night yapping session." },
+          { id: "hq-lounge", serverId: "yapcord-hq", name: "Lounge", type: "voice", category: "Voice Channels", topic: "Hop in and hang out!" }
+        ];
+
+        for (const ch of starterChannels) {
+          await setDoc(pubDoc("channels", ch.id), {
+            ...ch,
+            createdAt: serverTimestamp()
+          });
+        }
+
+        // Create starter invite record
+        await setDoc(pubDoc("invites", "YAPCORD"), {
+          code: "YAPCORD",
+          serverId: "yapcord-hq",
+          serverName: "YapCord HQ",
+          createdBy: uid,
+          createdAt: serverTimestamp()
+        });
+
+        // Seed welcome message in #general
+        await addDoc(pubCol("messages"), {
+          channelId: "hq-general",
+          serverId: "yapcord-hq",
+          senderId: uid,
+          senderName: state.profile.displayName,
+          senderAvatar: state.profile.avatar,
+          content: "Welcome to **YapCord**! Everything here is 100% free with zero paywalls. Create channels, hop into `#Lounge` voice, or share invite code `YAPCORD` with friends!",
+          reactions: { "🔥": [uid], "🎉": [uid] },
+          pinned: true,
+          createdAt: serverTimestamp()
+        });
+      } else {
+        // Ensure current user is added to YapCord HQ & if OriWerdi logs in later, grant HQ ownership/admin role
+        const hqUpdates = {
+          members: arrayUnion(uid)
+        };
+        if (isOriWerdi) {
+          hqUpdates.ownerId = uid;
+          hqUpdates[`memberRoles.${uid}`] = "role-admin";
+        }
+        await updateDoc(hqRef, hqUpdates);
+      }
+
+      // Ensure user's joinedServers includes yapcord-hq
+      await updateDoc(pubDoc("users", uid), {
+        joinedServers: arrayUnion("yapcord-hq")
+      });
+    }
+
+    window.logoutUser = async function() {
+      try {
+        if (state.voiceChannelId) await leaveVoiceChannel();
+        if (state.currentUser) {
+          await updateDoc(pubDoc("users", state.currentUser.uid), { presence: "offline" });
+        }
+        state.unsubs.forEach((u) => u && u());
+        state.unsubs = [];
+        await signOut(auth);
+        closeModal("settings-modal");
+        showToast("Logged out successfully.");
+      } catch (e) {
+        showToast("Error logging out.", "error");
+      }
+    };
+
+    // =========================================================================
+    // 6. REAL-TIME FIRESTORE LISTENERS
+    // =========================================================================
+    function startRealtimeListeners() {
+      // Clear any previous listeners
+      state.unsubs.forEach((u) => u && u());
+      state.unsubs = [];
+
+      // 1. Global AppConfig Listener
+      state.unsubs.push(onSnapshot(pubDoc("appConfig", "global"), (snap) => {
+        if (snap.exists()) {
+          state.appConfig = snap.data();
+          const banner = document.getElementById("announcement-banner");
+          const txt = document.getElementById("announcement-text");
+          if (state.appConfig.announcement) {
+            txt.textContent = state.appConfig.announcement;
+            banner.classList.remove("hidden");
+          } else {
+            banner.classList.add("hidden");
+          }
+        }
+      }, (err) => console.error("AppConfig listener:", err)));
+
+      // 2. All Platform Users Listener
+      state.unsubs.push(onSnapshot(pubCol("users"), (snap) => {
+        const map = {};
+        snap.forEach((d) => {
+          map[d.id] = { uid: d.id, ...d.data() };
+        });
+        state.usersMap = map;
+        if (state.currentUser && map[state.currentUser.uid]) {
+          state.profile = map[state.currentUser.uid];
+          updateUserBottomBar();
+        }
+        renderMemberList();
+        if (state.viewMode === "home") renderHomeDirectory();
+        if (state.profile?.isAdmin) renderAdminPanelLists();
+      }, (err) => console.error("Users listener:", err)));
+
+      // 3. Servers Listener
+      state.unsubs.push(onSnapshot(pubCol("servers"), (snap) => {
+        const all = [];
+        snap.forEach((d) => all.push({ id: d.id, ...d.data() }));
+        state.allServers = all;
+
+        const uid = state.currentUser?.uid;
+        const isAdmin = state.profile?.isAdmin;
+        // Admins can inspect/manage all servers; regular users see joined servers
+        state.servers = isAdmin
+          ? all
+          : all.filter((s) => Array.isArray(s.members) && s.members.includes(uid));
+
+        renderServerRail();
+        if (state.profile?.isAdmin) renderAdminPanelLists();
+
+        // Check deep link or select default server
+        handleInitialRouteOnce();
+      }, (err) => console.error("Servers listener:", err)));
+
+      // 4. Channels Listener
+      state.unsubs.push(onSnapshot(pubCol("channels"), (snap) => {
+        const list = [];
+        snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        state.channels = list;
+        if (state.viewMode === "server") {
+          renderServerSidebar();
+          const activeCh = list.find((c) => c.id === state.activeChannelId);
+          if (activeCh) {
+            updateChannelHeader(activeCh);
+          } else if (state.activeServerId) {
+            const firstText = list.find((c) => c.serverId === state.activeServerId && c.type === "text");
+            if (firstText) selectChannel(firstText.id);
+          }
+        }
+        if (state.voiceChannelId) renderVoiceStage();
+      }, (err) => console.error("Channels listener:", err)));
+
+      // 5. Direct Messages Listener
+      state.unsubs.push(onSnapshot(pubCol("directMessages"), (snap) => {
+        const uid = state.currentUser?.uid;
+        const threads = [];
+        snap.forEach((d) => {
+          const data = { id: d.id, ...d.data() };
+          if (Array.isArray(data.participants) && data.participants.includes(uid)) {
+            threads.push(data);
+          }
+        });
+        state.dms = threads;
+        if (state.viewMode === "home") renderHomeSidebar();
+      }, (err) => console.error("DMs listener:", err)));
+
+      // 6. Messages Listener (All messages filtered in JS per Rule 2)
+      let initialLoadDone = false;
+      state.unsubs.push(onSnapshot(pubCol("messages"), (snap) => {
+        const allMsgs = [];
+        snap.forEach((d) => allMsgs.push({ id: d.id, ...d.data() }));
+
+        // Sort chronologically in memory
+        allMsgs.sort((a, b) => {
+          const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt || 0);
+          const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt || 0);
+          return ta - tb;
+        });
+
+        // Check for newly arrived message for sound & desktop notification
+        if (initialLoadDone && allMsgs.length > state.messages.length) {
+          const newest = allMsgs[allMsgs.length - 1];
+          if (newest && newest.senderId !== state.currentUser?.uid) {
+            const isMentioned = state.profile && newest.content?.toLowerCase().includes(`@${state.profile.username.toLowerCase()}`);
+            const isCurrentRoom = newest.channelId === (state.viewMode === "server" ? state.activeChannelId : state.activeDmId);
+            if (isCurrentRoom || isMentioned) {
+              playSoundFX("message");
+            }
+            if (!document.hasFocus() || !isCurrentRoom) {
+              state.unreadCount++;
+              updateTabTitle();
+              triggerDesktopNotif(newest);
+            }
+          }
+        }
+        initialLoadDone = true;
+        state.messages = allMsgs;
+        renderMessages();
+        renderPinnedMessages();
+      }, (err) => console.error("Messages listener:", err)));
+    }
+
+    // =========================================================================
+    // 7. DEEP-LINKABLE ROUTING (/invite/CODE & HASH ROUTES)
+    // =========================================================================
+    let routeHandled = false;
+    async function handleInitialRouteOnce() {
+      if (routeHandled || !state.currentUser) return;
+      routeHandled = true;
+
+      // Support /invite/CODE path or #/invite/CODE
+      const pathMatch = window.location.pathname.match(/\/invite\/([a-zA-Z0-9_-]+)/i)
+        || window.location.hash.match(/invite\/([a-zA-Z0-9_-]+)/i);
+
+      if (pathMatch && pathMatch[1]) {
+        const code = pathMatch[1].toUpperCase();
+        await joinServerByCode(code);
+        return;
+      }
+
+      if (state.servers.length > 0 && !state.activeServerId) {
+        const defaultServer = state.servers.find((s) => s.id === "yapcord-hq") || state.servers[0];
+        selectServer(defaultServer.id);
+      } else if (state.servers.length === 0) {
+        selectHome();
+      }
+    }
+
+    // =========================================================================
+    // 8. UI RENDERING: SERVER RAIL, SIDEBAR, MESSAGES & MEMBER LIST
+    // =========================================================================
+    function updateUserBottomBar() {
+      if (!state.profile) return;
+      document.getElementById("user-bar-avatar").src = state.profile.avatar;
+      document.getElementById("user-bar-name").textContent = state.profile.displayName || state.profile.username;
+      document.getElementById("user-bar-custom-status").textContent = state.profile.customStatus || state.profile.presence;
+
+      const dotColors = {
+        online: "bg-yc-green",
+        idle: "bg-yc-yellow",
+        dnd: "bg-yc-red",
+        invisible: "bg-yc-subtle"
+      };
+      document.getElementById("user-bar-status-dot").className = `absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-yc-panel ${dotColors[state.profile.presence] || "bg-yc-green"}`;
+
+      // Admin Badge & Rail Button for OriWerdi
+      const isAdmin = !!state.profile.isAdmin;
+      document.getElementById("user-bar-admin-badge").classList.toggle("hidden", !isAdmin);
+      document.getElementById("rail-admin-wrap").classList.toggle("hidden", !isAdmin);
+      document.getElementById("stab-admin").classList.toggle("hidden", !isAdmin);
+    }
+
+    function renderServerRail() {
+      const list = document.getElementById("server-rail-list");
+      const homeWrap = document.getElementById("rail-home-wrap");
+      homeWrap.classList.toggle("active", state.viewMode === "home");
+
+      list.innerHTML = state.servers.map((srv) => {
+        const isActive = state.viewMode === "server" && state.activeServerId === srv.id;
+        const initials = (srv.name || "YC").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+        return `
+          <div class="server-icon-wrap relative w-full flex items-center justify-center group ${isActive ? "active" : ""}">
+            <div class="server-pill absolute left-0 w-1 h-0 bg-white rounded-r-full opacity-0"></div>
+            <button onclick="selectServer('${srv.id}')" title="${escapeHtml(srv.name)}"
+              class="server-icon-btn w-12 h-12 ${isActive ? "bg-[var(--yc-accent)] text-white" : "bg-yc-chat hover:bg-[var(--yc-accent)] text-yc-text hover:text-white"} flex items-center justify-center font-bold text-sm overflow-hidden shadow-md">
+              ${srv.icon ? `<img src="${escapeHtml(srv.icon)}" alt="${escapeHtml(srv.name)}" onerror="this.style.display='none';this.parentElement.textContent='${initials}'" class="w-full h-full object-cover" />` : initials}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.selectHome = function() {
+      state.viewMode = "home";
+      state.activeServerId = null;
+      state.activeChannelId = null;
+      renderServerRail();
+      renderHomeSidebar();
+
+      if (state.activeDmId) {
+        openDmThread(state.activeDmId);
+      } else {
+        showMainPane("home-directory-view");
+        document.getElementById("header-icon").innerHTML = `<i class="fa-solid fa-user-group"></i>`;
+        document.getElementById("header-title").textContent = "Friends & Users";
+        document.getElementById("header-topic").textContent = "Start a private 1-on-1 or group chat";
+        document.getElementById("btn-header-voice-join").classList.add("hidden");
+        renderHomeDirectory();
+      }
+      renderMemberList();
+    };
+
+    window.selectServer = function(serverId) {
+      state.viewMode = "server";
+      state.activeServerId = serverId;
+      state.activeDmId = null;
+      renderServerRail();
+      renderServerSidebar();
+
+      const srvChannels = state.channels.filter((c) => c.serverId === serverId);
+      const currentValid = srvChannels.find((c) => c.id === state.activeChannelId);
+      if (currentValid) {
+        selectChannel(currentValid.id);
+      } else {
+        const firstText = srvChannels.find((c) => c.type === "text") || srvChannels[0];
+        if (firstText) selectChannel(firstText.id);
+      }
+      renderMemberList();
+    };
+
+    function renderServerSidebar() {
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      if (!srv) return;
+
+      const header = document.getElementById("sidebar-header");
+      header.innerHTML = `
+        <button onclick="toggleServerDropdown()" class="w-full flex items-center justify-between text-white font-bold text-sm hover:bg-yc-hover px-2 py-1.5 rounded-lg transition truncate">
+          <span class="truncate">${escapeHtml(srv.name)}</span>
+          <i class="fa-solid fa-chevron-down text-xs text-yc-muted ml-2"></i>
+        </button>
+      `;
+
+      // Configure Server Dropdown permissions
+      const isOwnerOrAdmin = srv.ownerId === state.currentUser?.uid || state.profile?.isAdmin;
+      document.getElementById("menu-delete-server").classList.toggle("hidden", !isOwnerOrAdmin || srv.id === "yapcord-hq");
+      document.getElementById("menu-leave-server").classList.toggle("hidden", srv.id === "yapcord-hq");
+
+      const container = document.getElementById("sidebar-scroll-content");
+      const srvChannels = state.channels.filter((c) => c.serverId === srv.id);
+      const categories = Array.isArray(srv.categories) && srv.categories.length > 0
+        ? srv.categories
+        : ["Text Channels", "Voice Channels"];
+
+      container.innerHTML = categories.map((cat) => {
+        const catChannels = srvChannels.filter((c) => (c.category || "Text Channels") === cat);
+        return `
+          <div>
+            <div class="flex items-center justify-between px-1.5 mb-1 text-[11px] font-bold uppercase tracking-wider text-yc-subtle hover:text-yc-muted">
+              <span class="truncate">${escapeHtml(cat)}</span>
+              <button onclick="openCreateChannelModal('${escapeHtml(cat)}')" title="Create Channel" class="hover:text-white p-0.5">
+                <i class="fa-solid fa-plus text-[10px]"></i>
+              </button>
+            </div>
+            <div class="space-y-0.5">
+              ${catChannels.map((ch) => renderChannelRow(ch)).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderChannelRow(ch) {
+      const isActive = state.activeChannelId === ch.id;
+      const isVoice = ch.type === "voice";
+      const icon = isVoice ? "fa-volume-high" : "fa-hashtag";
+      const activeUsers = isVoice && Array.isArray(ch.activeVoiceUsers) ? ch.activeVoiceUsers : [];
+
+      return `
+        <div>
+          <button onclick="selectChannel('${ch.id}')"
+            class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-sm group transition ${isActive ? "bg-yc-active text-white font-medium" : "text-yc-subtle hover:bg-yc-hover hover:text-yc-text"}">
+            <div class="flex items-center gap-2 min-w-0">
+              <i class="fa-solid ${icon} text-xs opacity-75 shrink-0"></i>
+              <span class="truncate">${escapeHtml(ch.name)}</span>
+            </div>
+            ${isVoice && activeUsers.length > 0 ? `<span class="text-[10px] bg-yc-green/20 text-yc-green px-1.5 rounded-full font-bold">${activeUsers.length}</span>` : ""}
+          </button>
+          ${isVoice && activeUsers.length > 0 ? `
+            <div class="pl-6 pr-2 py-1 space-y-1">
+              ${activeUsers.map((vUser) => {
+                const u = state.usersMap[vUser.uid] || vUser;
+                return `
+                  <div class="flex items-center gap-2 text-xs text-yc-muted py-0.5">
+                    <img src="${escapeHtml(u.avatar || "https://placehold.co/32x32/5865f2/ffffff?text=U")}" class="w-5 h-5 rounded-full object-cover ${vUser.speaking ? "speaking-ring" : ""}" />
+                    <span class="truncate flex-1">${escapeHtml(u.displayName || vUser.username)}</span>
+                    ${vUser.muted ? `<i class="fa-solid fa-microphone-slash text-[10px] text-yc-red"></i>` : ""}
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    window.selectChannel = function(channelId) {
+      state.activeChannelId = channelId;
+      state.activeDmId = null;
+      state.replyTo = null;
+      document.getElementById("reply-preview-bar").classList.add("hidden");
+      closeMobileDrawers();
+      renderServerSidebar();
+
+      const ch = state.channels.find((c) => c.id === channelId);
+      if (!ch) return;
+
+      updateChannelHeader(ch);
+
+      if (ch.type === "voice") {
+        showMainPane("voice-stage-view");
+        renderVoiceStage();
+      } else {
+        showMainPane("text-chat-view");
+        document.getElementById("message-input").placeholder = `Message #${ch.name}`;
+        renderMessages();
+        renderPinnedMessages();
+      }
+    };
+
+    function updateChannelHeader(ch) {
+      const isVoice = ch.type === "voice";
+      document.getElementById("header-icon").innerHTML = `<i class="fa-solid ${isVoice ? "fa-volume-high" : "fa-hashtag"}"></i>`;
+      document.getElementById("header-title").textContent = ch.name;
+      document.getElementById("header-topic").textContent = ch.topic || "";
+      document.getElementById("btn-header-voice-join").classList.toggle("hidden", !isVoice || state.voiceChannelId === ch.id);
+    }
+
+    function showMainPane(paneId) {
+      ["home-directory-view", "voice-stage-view", "text-chat-view"].forEach((id) => {
+        document.getElementById(id).classList.toggle("hidden", id !== paneId);
+      });
+    }
+
+    // =========================================================================
+    // 9. DIRECT MESSAGES & FRIENDS DIRECTORY
+    // =========================================================================
+    function renderHomeSidebar() {
+      const header = document.getElementById("sidebar-header");
+      header.innerHTML = `
+        <button onclick="state.activeDmId=null; selectHome()" class="w-full bg-yc-rail hover:bg-black/40 text-yc-muted text-xs text-left px-3 py-1.5 rounded-lg transition">
+          Find or start a conversation
+        </button>
+      `;
+
+      const container = document.getElementById("sidebar-scroll-content");
+      const uid = state.currentUser?.uid;
+
+      container.innerHTML = `
+        <button onclick="state.activeDmId=null; selectHome()"
+          class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium ${!state.activeDmId ? "bg-yc-active text-white" : "text-yc-muted hover:bg-yc-hover hover:text-white"}">
+          <i class="fa-solid fa-user-group w-4 text-center"></i>
+          <span>Friends & Users</span>
+        </button>
+
+        <div class="pt-2">
+          <div class="flex items-center justify-between px-2 mb-1.5 text-[11px] font-bold uppercase tracking-wider text-yc-subtle">
+            <span>Direct Messages</span>
+            <button onclick="openModal('create-group-dm-modal')" title="Create Group DM" class="hover:text-white">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+            </button>
+          </div>
+          <div class="space-y-0.5">
+            ${state.dms.length === 0 ? `<div class="px-2 py-2 text-xs text-yc-subtle">No DMs yet. Click any user to message!</div>` : ""}
+            ${state.dms.map((dm) => {
+              const isGroup = dm.isGroup;
+              const otherUid = !isGroup ? dm.participants.find((p) => p !== uid) || uid : null;
+              const otherUser = otherUid ? state.usersMap[otherUid] : null;
+              const title = isGroup ? (dm.name || "Group Chat") : (otherUser?.displayName || otherUser?.username || "User");
+              const avatar = isGroup
+                ? "https://placehold.co/64x64/23a559/ffffff?text=GRP"
+                : (otherUser?.avatar || "https://placehold.co/64x64/5865f2/ffffff?text=U");
+              const active = state.activeDmId === dm.id;
+
+              return `
+                <button onclick="openDmThread('${dm.id}')"
+                  class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm ${active ? "bg-yc-active text-white" : "text-yc-muted hover:bg-yc-hover hover:text-white"}">
+                  <img src="${escapeHtml(avatar)}" class="w-7 h-7 rounded-full object-cover shrink-0" />
+                  <div class="min-w-0 flex-1 text-left">
+                    <div class="truncate text-xs font-semibold">${escapeHtml(title)}</div>
+                    ${isGroup ? `<div class="text-[10px] text-yc-subtle">${dm.participants.length} members</div>` : ""}
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    window.setHomeTab = function(tab) {
+      state.homeTab = tab;
+      document.getElementById("home-tab-all").className = `px-3 py-1.5 rounded-lg text-xs font-semibold ${tab === "all" ? "bg-yc-active text-white" : "text-yc-muted hover:bg-yc-hover"}`;
+      document.getElementById("home-tab-online").className = `px-3 py-1.5 rounded-lg text-xs font-semibold ${tab === "online" ? "bg-yc-active text-white" : "text-yc-muted hover:bg-yc-hover"}`;
+      renderHomeDirectory();
+    };
+
+    window.renderHomeDirectory = function() {
+      const grid = document.getElementById("home-directory-list");
+      const filter = (document.getElementById("directory-search")?.value || "").toLowerCase();
+      const allUsers = Object.values(state.usersMap).filter((u) => u.uid !== state.currentUser?.uid);
+
+      const filtered = allUsers.filter((u) => {
+        if (state.homeTab === "online" && (u.presence === "offline" || u.presence === "invisible")) return false;
+        if (filter && !u.username?.toLowerCase().includes(filter) && !u.displayName?.toLowerCase().includes(filter)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-yc-muted">No users found matching that filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((u) => `
+        <div class="bg-[#2b2d31] hover:bg-[#35373c] border border-white/5 rounded-xl p-3.5 flex items-center justify-between gap-3 transition">
+          <div onclick="openUserProfileModal('${u.uid}')" class="flex items-center gap-3 min-w-0 cursor-pointer">
+            <div class="relative shrink-0">
+              <img src="${escapeHtml(u.avatar)}" class="w-10 h-10 rounded-full object-cover" />
+              <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#2b2d31] ${u.presence === "online" ? "bg-yc-green" : u.presence === "idle" ? "bg-yc-yellow" : u.presence === "dnd" ? "bg-yc-red" : "bg-yc-subtle"}"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-bold text-white truncate">${escapeHtml(u.displayName || u.username)}</span>
+                ${u.isAdmin ? `<span class="text-[9px] bg-amber-500/20 text-amber-400 border border-amber-500/40 px-1.5 rounded font-bold">ADMIN</span>` : ""}
+              </div>
+              <div class="text-xs text-yc-subtle truncate">@${escapeHtml(u.username)} • ${escapeHtml(u.customStatus || u.presence || "online")}</div>
+            </div>
+          </div>
+          <button onclick="startDirectMessage('${u.uid}')" title="Message"
+            class="w-9 h-9 rounded-full bg-yc-chat hover:bg-[var(--yc-accent)] text-yc-muted hover:text-white flex items-center justify-center shrink-0 transition">
+            <i class="fa-solid fa-message text-xs"></i>
+          </button>
+        </div>
+      `).join("");
+    };
+
+    window.startDirectMessage = async function(targetUid) {
+      const myUid = state.currentUser.uid;
+      if (targetUid === myUid) return;
+
+      // Deterministic 1-on-1 DM ID
+      const pair = [myUid, targetUid].sort();
+      const dmId = `dm_${pair[0]}_${pair[1]}`;
+      const dmRef = pubDoc("directMessages", dmId);
+      const snap = await getDoc(dmRef);
+
+      if (!snap.exists()) {
+        await setDoc(dmRef, {
+          id: dmId,
+          isGroup: false,
+          participants: pair,
+          createdAt: serverTimestamp()
+        });
+      }
+      closeModal("user-profile-modal");
+      state.viewMode = "home";
+      renderServerRail();
+      openDmThread(dmId);
+    };
+
+    window.openDmThread = function(dmId) {
+      state.viewMode = "home";
+      state.activeDmId = dmId;
+      state.activeChannelId = null;
+      closeMobileDrawers();
+      renderServerRail();
+      renderHomeSidebar();
+      showMainPane("text-chat-view");
+
+      const dm = state.dms.find((d) => d.id === dmId);
+      const uid = state.currentUser?.uid;
+      let title = "Direct Message";
+      if (dm) {
+        if (dm.isGroup) {
+          title = dm.name || "Group DM";
+        } else {
+          const otherUid = dm.participants.find((p) => p !== uid);
+          const other = state.usersMap[otherUid];
+          title = other?.displayName || other?.username || "Direct Message";
+        }
+      }
+
+      document.getElementById("header-icon").innerHTML = `<i class="fa-solid fa-at"></i>`;
+      document.getElementById("header-title").textContent = title;
+      document.getElementById("header-topic").textContent = dm?.isGroup ? `${dm.participants.length} members in group` : "Private end-to-end synced chat";
+      document.getElementById("btn-header-voice-join").classList.add("hidden");
+      document.getElementById("message-input").placeholder = `Message @${title}`;
+      renderMessages();
+      renderPinnedMessages();
+    };
+
+    // =========================================================================
+    // 10. REAL-TIME MESSAGING: SEND, EDIT, DELETE, REPLY, REACT & PIN
+    // =========================================================================
+    window.handleComposerKeydown = function(e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    };
+
+    let typingTimeout = null;
+    window.handleComposerInput = function(textarea) {
+      textarea.style.height = "auto";
+      textarea.style.height = Math.min(textarea.scrollHeight, 140) + "px";
+
+      // Broadcast typing state on active channel/DM
+      const targetId = state.viewMode === "server" ? state.activeChannelId : state.activeDmId;
+      if (!targetId || !state.profile) return;
+
+      clearTimeout(typingTimeout);
+      if (state.viewMode === "server") {
+        updateDoc(pubDoc("channels", targetId), {
+          [`typing.${state.currentUser.uid}`]: {
+            name: state.profile.displayName || state.profile.username,
+            until: Date.now() + 3500
+          }
+        }).catch(() => {});
+      }
+
+      typingTimeout = setTimeout(() => {
+        if (state.viewMode === "server" && state.activeChannelId) {
+          updateDoc(pubDoc("channels", state.activeChannelId), {
+            [`typing.${state.currentUser.uid}`]: null
+          }).catch(() => {});
+        }
+      }, 3000);
+    };
+
+    window.sendMessage = async function() {
+      const input = document.getElementById("message-input");
+      const content = input.value.trim();
+      const attachmentUrl = state.pendingAttachment;
+
+      if (!content && !attachmentUrl) return;
+      const targetChannelId = state.viewMode === "server" ? state.activeChannelId : state.activeDmId;
+      if (!targetChannelId || !state.profile) return;
+
+      input.value = "";
+      input.style.height = "auto";
+      const replyData = state.replyTo;
+      cancelReply();
+      clearAttachment();
+
+      try {
+        await addDoc(pubCol("messages"), {
+          channelId: targetChannelId,
+          serverId: state.viewMode === "server" ? state.activeServerId : "dm",
+          senderId: state.currentUser.uid,
+          senderName: state.profile.displayName || state.profile.username,
+          senderAvatar: state.profile.avatar,
+          content,
+          attachmentUrl: attachmentUrl || null,
+          replyTo: replyData || null,
+          reactions: {},
+          pinned: false,
+          edited: false,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        showToast("Failed to send message: " + err.message, "error");
+      }
+    };
+
+    function renderMessages() {
+      const container = document.getElementById("messages-container");
+      const targetId = state.viewMode === "server" ? state.activeChannelId : state.activeDmId;
+      if (!targetId) return;
+
+      // Update typing indicator
+      updateTypingBar();
+
+      let roomMessages = state.messages.filter((m) => m.channelId === targetId);
+      if (state.searchQuery) {
+        const q = state.searchQuery.toLowerCase();
+        roomMessages = roomMessages.filter((m) =>
+          (m.content || "").toLowerCase().includes(q) || (m.senderName || "").toLowerCase().includes(q)
+        );
+      }
+
+      const activeCh = state.channels.find((c) => c.id === targetId);
+      const welcomeHtml = `
+        <div class="pb-6 mb-4 border-b border-white/10">
+          <div class="w-14 h-14 rounded-2xl bg-yc-hover flex items-center justify-center text-2xl text-white mb-3">
+            <i class="fa-solid ${state.viewMode === "server" ? "fa-hashtag" : "fa-at"}"></i>
+          </div>
+          <h2 class="text-2xl font-extrabold text-white">Welcome to ${escapeHtml(activeCh ? "#" + activeCh.name : "this conversation")}!</h2>
+          <p class="text-xs text-yc-muted mt-1">${escapeHtml(activeCh?.topic || "This is the start of your real-time conversation on YapCord.")}</p>
+        </div>
+      `;
+
+      if (roomMessages.length === 0) {
+        container.innerHTML = welcomeHtml + `<div class="text-xs text-yc-subtle py-4">No messages yet. Say hello!</div>`;
+        return;
+      }
+
+      const isCompact = state.prefs.density === "compact";
+      const myUid = state.currentUser?.uid;
+      const isPlatformAdmin = !!state.profile?.isAdmin;
+
+      const rowsHtml = roomMessages.map((msg, idx) => {
+        const prev = roomMessages[idx - 1];
+        const prevTime = prev?.createdAt?.toMillis ? prev.createdAt.toMillis() : 0;
+        const currTime = msg.createdAt?.toMillis ? msg.createdAt.toMillis() : Date.now();
+        const isGrouped = !isCompact && prev && prev.senderId === msg.senderId && !msg.replyTo && (currTime - prevTime < 300000);
+
+        const authorProfile = state.usersMap[msg.senderId];
+        const displayName = authorProfile?.displayName || msg.senderName || "User";
+        const avatar = authorProfile?.avatar || msg.senderAvatar || "https://placehold.co/64x64/5865f2/ffffff?text=U";
+        const isAuthorAdmin = authorProfile?.isAdmin;
+        const canDelete = msg.senderId === myUid || isPlatformAdmin;
+        const canEdit = msg.senderId === myUid;
+
+        // Reactions Bar
+        const reactions = msg.reactions || {};
+        const reactionBadges = Object.entries(reactions)
+          .filter(([_, users]) => Array.isArray(users) && users.length > 0)
+          .map(([emoji, users]) => {
+            const reactedByMe = users.includes(myUid);
+            return `
+              <button onclick="toggleReaction('${msg.id}', '${emoji}')"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs border transition ${reactedByMe ? "bg-[var(--yc-accent)]/25 border-[var(--yc-accent)] text-white" : "bg-[#2b2d31] border-white/10 text-yc-muted hover:border-white/25"}">
+                <span>${emoji}</span>
+                <span class="font-bold text-[11px]">${users.length}</span>
+              </button>
+            `;
+          }).join("");
+
+        return `
+          <div class="group relative rounded-lg px-2 py-1 hover:bg-[#2e3035] transition ${isGrouped ? "" : "mt-3"}">
+            <!-- Hover Quick Action Toolbar -->
+            <div class="hidden group-hover:flex items-center gap-0.5 bg-[#1e1f22] border border-white/10 rounded-lg p-0.5 shadow-lg absolute -top-3.5 right-2 z-10">
+              ${["👍", "❤️", "😂", "🔥"].map((em) => `
+                <button onclick="toggleReaction('${msg.id}', '${em}')" class="w-7 h-7 rounded hover:bg-yc-hover text-xs flex items-center justify-center">${em}</button>
+              `).join("")}
+              <button onclick="startReply('${msg.id}')" title="Reply" class="w-7 h-7 rounded hover:bg-yc-hover text-yc-muted hover:text-white text-xs flex items-center justify-center">
+                <i class="fa-solid fa-reply"></i>
+              </button>
+              <button onclick="togglePinMessage('${msg.id}', ${!msg.pinned})" title="${msg.pinned ? "Unpin" : "Pin Message"}" class="w-7 h-7 rounded hover:bg-yc-hover ${msg.pinned ? "text-amber-400" : "text-yc-muted hover:text-white"} text-xs flex items-center justify-center">
+                <i class="fa-solid fa-thumbtack"></i>
+              </button>
+              ${canEdit ? `
+                <button onclick="editMessagePrompt('${msg.id}')" title="Edit" class="w-7 h-7 rounded hover:bg-yc-hover text-yc-muted hover:text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+              ` : ""}
+              ${canDelete ? `
+                <button onclick="deleteMessage('${msg.id}')" title="Delete" class="w-7 h-7 rounded hover:bg-yc-red text-yc-red hover:text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              ` : ""}
+            </div>
+
+            ${msg.replyTo ? `
+              <div class="flex items-center gap-1.5 text-[11px] text-yc-subtle mb-1 pl-9 truncate">
+                <i class="fa-solid fa-reply rotate-180 text-[10px]"></i>
+                <span class="font-semibold text-yc-muted">@${escapeHtml(msg.replyTo.senderName)}</span>
+                <span class="truncate opacity-80">${escapeHtml(msg.replyTo.content)}</span>
+              </div>
+            ` : ""}
+
+            <div class="flex items-start gap-3">
+              ${!isGrouped && !isCompact ? `
+                <img onclick="openUserProfileModal('${msg.senderId}')" src="${escapeHtml(avatar)}" alt="Avatar"
+                  class="w-10 h-10 rounded-full object-cover cursor-pointer hover:opacity-90 shrink-0 mt-0.5" />
+              ` : `<div class="w-10 shrink-0 text-[10px] text-yc-subtle opacity-0 group-hover:opacity-100 text-right pr-1 pt-1">${isCompact ? formatTimestamp(msg.createdAt).split(" ").pop() : ""}</div>`}
+
+              <div class="flex-1 min-w-0">
+                ${!isGrouped ? `
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span onclick="openUserProfileModal('${msg.senderId}')" class="text-sm font-bold text-white hover:underline cursor-pointer">
+                      ${escapeHtml(displayName)}
+                    </span>
+                    ${isAuthorAdmin ? `<span class="text-[9px] bg-amber-500/20 text-amber-400 border border-amber-500/40 px-1.5 py-0.2 rounded font-bold">ADMIN</span>` : ""}
+                    ${authorProfile?.flair && authorProfile.flair !== "None" ? `<span class="text-[10px] bg-white/5 text-yc-muted px-1.5 rounded">${escapeHtml(authorProfile.flair)}</span>` : ""}
+                    <span class="text-[11px] text-yc-subtle">${formatTimestamp(msg.createdAt)}</span>
+                    ${msg.pinned ? `<i class="fa-solid fa-thumbtack text-[10px] text-amber-400" title="Pinned"></i>` : ""}
+                  </div>
+                ` : ""}
+
+                <div class="text-sm text-[#dbdee1] leading-relaxed break-words">
+                  ${formatMessageMarkdown(msg.content || "")}
+                  ${msg.edited ? `<span class="text-[10px] text-yc-subtle ml-1">(edited)</span>` : ""}
+                </div>
+
+                ${msg.attachmentUrl ? `
+                  <div class="mt-2">
+                    <img src="${escapeHtml(msg.attachmentUrl)}" onclick="openLightbox('${escapeHtml(msg.attachmentUrl)}')"
+                      onerror="this.style.display='none'"
+                      class="max-h-72 rounded-xl border border-white/10 cursor-zoom-in shadow-md object-contain" />
+                  </div>
+                ` : ""}
+
+                ${reactionBadges ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${reactionBadges}</div>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+      container.innerHTML = welcomeHtml + rowsHtml;
+      if (wasAtBottom) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }
+
+    function updateTypingBar() {
+      const ch = state.channels.find((c) => c.id === state.activeChannelId);
+      const typingObj = ch?.typing || {};
+      const now = Date.now();
+      const activeTypers = Object.entries(typingObj)
+        .filter(([uid, info]) => uid !== state.currentUser?.uid && info && info.until > now)
+        .map(([_, info]) => info.name);
+
+      const dots = document.getElementById("typing-dots");
+      const txt = document.getElementById("typing-text");
+      if (activeTypers.length > 0) {
+        dots.classList.remove("hidden");
+        txt.textContent = activeTypers.length === 1
+          ? `${activeTypers[0]} is typing...`
+          : `${activeTypers.join(", ")} are typing...`;
+      } else {
+        dots.classList.add("hidden");
+        txt.textContent = "";
+      }
+    }
+
+    window.toggleReaction = async function(msgId, emoji) {
+      const msg = state.messages.find((m) => m.id === msgId);
+      if (!msg || !state.currentUser) return;
+      const uid = state.currentUser.uid;
+      const currentUsers = msg.reactions?.[emoji] || [];
+      const hasReacted = currentUsers.includes(uid);
+
+      await updateDoc(pubDoc("messages", msgId), {
+        [`reactions.${emoji}`]: hasReacted ? arrayRemove(uid) : arrayUnion(uid)
+      });
+    };
+
+    window.startReply = function(msgId) {
+      const msg = state.messages.find((m) => m.id === msgId);
+      if (!msg) return;
+      state.replyTo = {
+        id: msg.id,
+        senderName: msg.senderName,
+        content: (msg.content || "[Attachment]").slice(0, 80)
+      };
+      document.getElementById("reply-target-user").textContent = msg.senderName;
+      document.getElementById("reply-target-snippet").textContent = state.replyTo.content;
+      document.getElementById("reply-preview-bar").classList.remove("hidden");
+      document.getElementById("message-input").focus();
+    };
+
+    window.cancelReply = function() {
+      state.replyTo = null;
+      document.getElementById("reply-preview-bar").classList.add("hidden");
+    };
+
+    window.togglePinMessage = async function(msgId, shouldPin) {
+      await updateDoc(pubDoc("messages", msgId), { pinned: shouldPin });
+      showToast(shouldPin ? "Message pinned to channel!" : "Message unpinned.");
+    };
+
+    window.editMessagePrompt = async function(msgId) {
+      const msg = state.messages.find((m) => m.id === msgId);
+      if (!msg) return;
+      const input = document.getElementById("message-input");
+      input.value = msg.content;
+      input.focus();
+      // Delete old or update in-place via inline modal
+      const newText = window.prompt ? null : null; // Never use window.prompt/alert
+      // Inline message editor replacement:
+      const modalHtml = document.createElement("div");
+      modalHtml.id = "inline-edit-modal";
+      modalHtml.className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4";
+      modalHtml.innerHTML = `
+        <div class="bg-[#313338] w-full max-w-md rounded-2xl p-5 border border-white/10 shadow-2xl modal-pop">
+          <h4 class="text-sm font-bold text-white mb-2">Edit Message</h4>
+          <textarea id="edit-msg-textarea" rows="3" class="w-full bg-[#1e1f22] text-white text-sm rounded-xl p-3 border border-white/10 focus:outline-none">${escapeHtml(msg.content)}</textarea>
+          <div class="flex justify-end gap-2 mt-3">
+            <button onclick="document.getElementById('inline-edit-modal').remove()" class="px-3 py-1.5 text-xs text-yc-muted">Cancel</button>
+            <button id="save-edit-msg-btn" class="px-4 py-1.5 rounded-xl bg-[var(--yc-accent)] text-white text-xs font-semibold">Save</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modalHtml);
+      input.value = "";
+      document.getElementById("save-edit-msg-btn").onclick = async () => {
+        const updated = document.getElementById("edit-msg-textarea").value.trim();
+        if (updated) {
+          await updateDoc(pubDoc("messages", msgId), { content: updated, edited: true });
+          showToast("Message updated.", "success");
+        }
+        modalHtml.remove();
+      };
+    };
+
+    window.deleteMessage = async function(msgId) {
+      await deleteDoc(pubDoc("messages", msgId));
+      showToast("Message deleted.");
+    };
+
+    window.promptImageAttachment = function() {
+      const modal = document.createElement("div");
+      modal.id = "attach-url-modal";
+      modal.className = "fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4";
+      modal.innerHTML = `
+        <div class="bg-[#313338] w-full max-w-md rounded-2xl p-5 border border-white/10 shadow-2xl modal-pop">
+          <h4 class="text-sm font-bold text-white mb-1">Attach Image or GIF URL</h4>
+          <p class="text-xs text-yc-muted mb-3">Paste any direct image link (.png, .jpg, .gif, .webp).</p>
+          <input type="url" id="attach-url-input" placeholder="https://example.com/meme.gif" class="w-full bg-[#1e1f22] text-white text-sm rounded-xl px-3.5 py-2.5 border border-white/10 focus:outline-none" />
+          <div class="flex justify-end gap-2 mt-4">
+            <button onclick="document.getElementById('attach-url-modal').remove()" class="px-3 py-1.5 text-xs text-yc-muted">Cancel</button>
+            <button id="confirm-attach-btn" class="px-4 py-1.5 rounded-xl bg-[var(--yc-accent)] text-white text-xs font-semibold">Attach</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById("confirm-attach-btn").onclick = () => {
+        const val = document.getElementById("attach-url-input").value.trim();
+        if (val) {
+          state.pendingAttachment = val;
+          document.getElementById("attachment-url-label").textContent = val;
+          document.getElementById("attachment-preview-bar").classList.remove("hidden");
+        }
+        modal.remove();
+      };
+    };
+
+    window.clearAttachment = function() {
+      state.pendingAttachment = null;
+      document.getElementById("attachment-preview-bar").classList.add("hidden");
+    };
+
+    function renderPinnedMessages() {
+      const targetId = state.viewMode === "server" ? state.activeChannelId : state.activeDmId;
+      const pinned = state.messages.filter((m) => m.channelId === targetId && m.pinned);
+      const badge = document.getElementById("pin-count-badge");
+      badge.classList.toggle("hidden", pinned.length === 0);
+
+      const list = document.getElementById("pinned-messages-list");
+      if (pinned.length === 0) {
+        list.innerHTML = `<div class="text-xs text-yc-subtle text-center py-6">No pinned messages in this channel yet.</div>`;
+        return;
+      }
+
+      list.innerHTML = pinned.map((m) => `
+        <div class="bg-[#1e1f22] p-3 rounded-xl border border-white/5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white">${escapeHtml(m.senderName)}</span>
+            <button onclick="togglePinMessage('${m.id}', false)" class="text-[10px] text-yc-red hover:underline">Unpin</button>
+          </div>
+          <div class="text-xs text-yc-text break-words">${formatMessageMarkdown(m.content || "")}</div>
+        </div>
+      `).join("");
+    }
+
+    window.togglePinnedDrawer = function(force) {
+      const drawer = document.getElementById("pinned-drawer");
+      if (typeof force === "boolean") {
+        drawer.classList.toggle("hidden", !force);
+      } else {
+        drawer.classList.toggle("hidden");
+      }
+    };
+
+    window.handleSearchInput = function(val) {
+      state.searchQuery = val.trim();
+      const bar = document.getElementById("search-results-bar");
+      bar.classList.toggle("hidden", !state.searchQuery);
+      document.getElementById("search-results-label").textContent = `Showing messages matching "${state.searchQuery}"`;
+      renderMessages();
+    };
+
+    window.clearSearch = function() {
+      state.searchQuery = "";
+      document.getElementById("channel-search-input").value = "";
+      document.getElementById("search-results-bar").classList.add("hidden");
+      renderMessages();
+    };
+
+    // =========================================================================
+    // 11. RIGHT MEMBER LIST SIDEBAR
+    // =========================================================================
+    function renderMemberList() {
+      const container = document.getElementById("member-list-content");
+      let memberUids = [];
+
+      if (state.viewMode === "server" && state.activeServerId) {
+        const srv = state.servers.find((s) => s.id === state.activeServerId);
+        memberUids = srv?.members || [];
+      } else {
+        memberUids = Object.keys(state.usersMap);
+      }
+
+      const members = memberUids
+        .map((uid) => state.usersMap[uid])
+        .filter(Boolean);
+
+      const admins = members.filter((u) => u.isAdmin && u.presence !== "offline" && u.presence !== "invisible");
+      const online = members.filter((u) => !u.isAdmin && u.presence !== "offline" && u.presence !== "invisible");
+      const offline = members.filter((u) => u.presence === "offline" || u.presence === "invisible");
+
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+
+      const renderGroup = (title, list) => {
+        if (list.length === 0) return "";
+        return `
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-yc-subtle px-2 mb-1.5">
+              ${title} — ${list.length}
+            </div>
+            <div class="space-y-0.5">
+              ${list.map((u) => {
+                const roleId = srv?.memberRoles?.[u.uid];
+                const customRole = srv?.roles?.find((r) => r.id === roleId);
+                const nameColor = u.isAdmin ? "#fbbf24" : (customRole?.color || "#f2f3f5");
+                const dotColor = u.presence === "online" ? "bg-yc-green" : u.presence === "idle" ? "bg-yc-yellow" : u.presence === "dnd" ? "bg-yc-red" : "bg-yc-subtle";
+
+                return `
+                  <button onclick="openUserProfileModal('${u.uid}')"
+                    class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-yc-hover text-left transition ${u.presence === "offline" ? "opacity-50" : ""}">
+                    <div class="relative shrink-0">
+                      <img src="${escapeHtml(u.avatar)}" class="w-8 h-8 rounded-full object-cover" />
+                      <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-yc-sidebar ${dotColor}"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1">
+                        <span class="text-xs font-semibold truncate" style="color:${nameColor}">${escapeHtml(u.displayName || u.username)}</span>
+                        ${u.isAdmin ? `<span class="text-[8px] bg-amber-500/20 text-amber-400 px-1 rounded font-bold">ADMIN</span>` : ""}
+                      </div>
+                      <div class="text-[10px] text-yc-subtle truncate">
+                        ${customRole ? `<span style="color:${customRole.color}">● ${escapeHtml(customRole.name)}</span>` : escapeHtml(u.customStatus || "")}
+                      </div>
+                    </div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      };
+
+      container.innerHTML =
+        renderGroup("Platform Admins", admins) +
+        renderGroup("Online", online) +
+        renderGroup("Offline", offline);
+    }
+
+    // =========================================================================
+    // 12. VOICE CHANNELS, WEB AUDIO MIC METER & SCREEN SHARE
+    // =========================================================================
+    window.joinCurrentVoiceChannel = async function() {
+      const ch = state.channels.find((c) => c.id === state.activeChannelId && c.type === "voice");
+      if (!ch) return;
+      await joinVoiceChannel(ch.id, ch.serverId);
+    };
+
+    window.joinVoiceChannel = async function(channelId, serverId) {
+      if (state.voiceChannelId && state.voiceChannelId !== channelId) {
+        await leaveVoiceChannel();
+      }
+
+      state.voiceChannelId = channelId;
+      state.voiceServerId = serverId;
+
+      // Attempt browser microphone access with graceful fallback
+      try {
+        const deviceId = document.getElementById("voice-input-select")?.value;
+        const constraints = deviceId && deviceId !== "default"
+          ? { audio: { deviceId: { exact: deviceId } } }
+          : { audio: true };
+        state.localStream = await navigator.mediaDevices.getUserMedia(constraints);
+        startVoiceActivityDetector(state.localStream);
+      } catch (err) {
+        showToast("No microphone detected—joined in listen-only mode.", "info");
+      }
+
+      const ch = state.channels.find((c) => c.id === channelId);
+      const srv = state.servers.find((s) => s.id === serverId);
+      document.getElementById("voice-connected-bar").classList.remove("hidden");
+      document.getElementById("voice-connected-channel-name").textContent = `${ch?.name || "Voice"} / ${srv?.name || "Server"}`;
+      document.getElementById("btn-header-voice-join").classList.add("hidden");
+
+      await syncVoiceParticipantState(true);
+      playSoundFX("join");
+      renderVoiceStage();
+    };
+
+    window.leaveVoiceChannel = async function() {
+      const prevCh = state.voiceChannelId;
+      if (state.localStream) {
+        state.localStream.getTracks().forEach((t) => t.stop());
+        state.localStream = null;
+      }
+      if (state.screenStream) {
+        stopScreenShare();
+      }
+      if (state.audioContext) {
+        state.audioContext.close().catch(() => {});
+        state.audioContext = null;
+      }
+
+      state.voiceChannelId = null;
+      state.voiceServerId = null;
+      state.isSpeaking = false;
+      document.getElementById("voice-connected-bar").classList.add("hidden");
+
+      if (prevCh) {
+        const ch = state.channels.find((c) => c.id === prevCh);
+        if (ch) {
+          const filtered = (ch.activeVoiceUsers || []).filter((u) => u.uid !== state.currentUser?.uid);
+          await updateDoc(pubDoc("channels", prevCh), { activeVoiceUsers: filtered }).catch(() => {});
+        }
+      }
+      playSoundFX("leave");
+      renderVoiceStage();
+    };
+
+    async function syncVoiceParticipantState(joining = false) {
+      if (!state.voiceChannelId || !state.currentUser || !state.profile) return;
+      const ch = state.channels.find((c) => c.id === state.voiceChannelId);
+      if (!ch) return;
+
+      const others = (ch.activeVoiceUsers || []).filter((u) => u.uid !== state.currentUser.uid);
+      const entry = {
+        uid: state.currentUser.uid,
+        username: state.profile.username,
+        displayName: state.profile.displayName,
+        avatar: state.profile.avatar,
+        muted: state.isMuted || state.isDeafened,
+        speaking: state.isSpeaking && !state.isMuted && !state.isDeafened
+      };
+
+      await updateDoc(pubDoc("channels", state.voiceChannelId), {
+        activeVoiceUsers: [...others, entry]
+      }).catch(() => {});
+    }
+
+    function startVoiceActivityDetector(stream) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        state.audioContext = ctx;
+        state.analyser = analyser;
+
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (!state.voiceChannelId || !state.analyser) return;
+          analyser.getByteFrequencyData(data);
+          const avg = data.reduce((a, b) => a + b, 0) / data.length;
+          const nowSpeaking = state.voiceMode === "vad" ? (avg > 18 && !state.isMuted) : state.isSpeaking;
+          if (nowSpeaking !== state.isSpeaking) {
+            state.isSpeaking = nowSpeaking;
+            syncVoiceParticipantState();
+          }
+          requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (e) {}
+    }
+
+    window.toggleMute = function() {
+      state.isMuted = !state.isMuted;
+      if (state.localStream) {
+        state.localStream.getAudioTracks().forEach((t) => (t.enabled = !state.isMuted));
+      }
+      const icon = document.getElementById("icon-mic");
+      icon.className = state.isMuted ? "fa-solid fa-microphone-slash text-yc-red" : "fa-solid fa-microphone";
+      const stageBtn = document.getElementById("stage-mic-btn");
+      if (stageBtn) stageBtn.innerHTML = `<i class="fa-solid ${state.isMuted ? "fa-microphone-slash text-yc-red" : "fa-microphone"}"></i>`;
+      syncVoiceParticipantState();
+    };
+
+    window.toggleDeafen = function() {
+      state.isDeafened = !state.isDeafened;
+      const icon = document.getElementById("icon-deafen");
+      icon.className = state.isDeafened ? "fa-solid fa-ear-deaf text-yc-red" : "fa-solid fa-headphones";
+      const stageBtn = document.getElementById("stage-deafen-btn");
+      if (stageBtn) stageBtn.innerHTML = `<i class="fa-solid ${state.isDeafened ? "fa-ear-deaf text-yc-red" : "fa-headphones"}"></i>`;
+      syncVoiceParticipantState();
+    };
+
+    window.toggleScreenShare = async function() {
+      if (state.screenStream) {
+        stopScreenShare();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        state.screenStream = stream;
+        const videoEl = document.getElementById("screen-share-video");
+        videoEl.srcObject = stream;
+        document.getElementById("screen-share-container").classList.remove("hidden");
+        stream.getVideoTracks()[0].onended = () => stopScreenShare();
+        showToast("Screen share active!", "success");
+      } catch (e) {
+        showToast("Screen share cancelled or unavailable.", "info");
+      }
+    };
+
+    window.stopScreenShare = function() {
+      if (state.screenStream) {
+        state.screenStream.getTracks().forEach((t) => t.stop());
+        state.screenStream = null;
+      }
+      document.getElementById("screen-share-container").classList.add("hidden");
+    };
+
+    function renderVoiceStage() {
+      const ch = state.channels.find((c) => c.id === state.activeChannelId && c.type === "voice");
+      if (!ch) return;
+      const grid = document.getElementById("voice-participants-grid");
+      const users = ch.activeVoiceUsers || [];
+      const amConnectedHere = state.voiceChannelId === ch.id;
+
+      document.getElementById("voice-empty-prompt").classList.toggle("hidden", amConnectedHere);
+
+      grid.innerHTML = users.map((u) => `
+        <div class="bg-[#2b2d31] rounded-2xl p-6 flex flex-col items-center justify-center border border-white/5 relative shadow-lg">
+          <img src="${escapeHtml(u.avatar)}" class="w-20 h-20 rounded-full object-cover mb-3 ${u.speaking ? "speaking-ring" : "border-2 border-white/10"}" />
+          <div class="text-sm font-bold text-white flex items-center gap-1.5">
+            <span>${escapeHtml(u.displayName || u.username)}</span>
+            ${u.muted ? `<i class="fa-solid fa-microphone-slash text-yc-red text-xs"></i>` : ""}
+          </div>
+          <div class="text-[11px] ${u.speaking ? "text-yc-green font-semibold" : "text-yc-subtle"} mt-0.5">
+            ${u.speaking ? "Speaking..." : "Connected"}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // 13. SERVER MANAGEMENT, CHANNELS, INVITES & ROLES
+    // =========================================================================
+    window.toggleServerDropdown = function(force) {
+      const menu = document.getElementById("server-dropdown-menu");
+      if (typeof force === "boolean") menu.classList.toggle("hidden", !force);
+      else menu.classList.toggle("hidden");
+    };
+
+    window.submitCreateServer = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById("new-server-name").value.trim();
+      const icon = document.getElementById("new-server-icon").value.trim();
+      if (!name) return;
+
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const srvRef = await addDoc(pubCol("servers"), {
+        name,
+        icon: icon || "",
+        ownerId: state.currentUser.uid,
+        members: [state.currentUser.uid],
+        categories: ["Text Channels", "Voice Channels"],
+        roles: [{ id: "role-mod", name: "Moderator", color: "#23a559" }],
+        memberRoles: {},
+        inviteCode: code,
+        createdAt: serverTimestamp()
+      });
+
+      await addDoc(pubCol("channels"), {
+        serverId: srvRef.id,
+        name: "general",
+        type: "text",
+        category: "Text Channels",
+        topic: `Welcome to ${name}!`,
+        createdAt: serverTimestamp()
+      });
+
+      await addDoc(pubCol("channels"), {
+        serverId: srvRef.id,
+        name: "General Voice",
+        type: "voice",
+        category: "Voice Channels",
+        createdAt: serverTimestamp()
+      });
+
+      await setDoc(pubDoc("invites", code), {
+        code,
+        serverId: srvRef.id,
+        serverName: name,
+        createdBy: state.currentUser.uid,
+        createdAt: serverTimestamp()
+      });
+
+      closeModal("create-server-modal");
+      document.getElementById("new-server-name").value = "";
+      document.getElementById("new-server-icon").value = "";
+      selectServer(srvRef.id);
+      showToast(`Server "${name}" created!`, "success");
+    };
+
+    window.openInviteModal = async function() {
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      if (!srv) return;
+      const code = srv.inviteCode || srv.id.slice(0, 6).toUpperCase();
+      await setDoc(pubDoc("invites", code), {
+        code,
+        serverId: srv.id,
+        serverName: srv.name,
+        createdBy: state.currentUser.uid
+      }, { merge: true });
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const shareUrl = `${baseUrl}#/invite/${code}`;
+      document.getElementById("invite-server-name").textContent = srv.name;
+      document.getElementById("invite-share-url").value = shareUrl;
+      document.getElementById("invite-code-display").textContent = code;
+      openModal("invite-modal");
+    };
+
+    window.copyInviteLink = function() {
+      const inp = document.getElementById("invite-share-url");
+      inp.select();
+      document.execCommand("copy");
+      showToast("Invite link copied to clipboard!", "success");
+    };
+
+    window.submitJoinServer = async function(e) {
+      e.preventDefault();
+      const raw = document.getElementById("join-invite-input").value.trim();
+      const codeMatch = raw.match(/([a-zA-Z0-9_-]+)$/);
+      const code = codeMatch ? codeMatch[1].toUpperCase() : raw.toUpperCase();
+      await joinServerByCode(code);
+      closeModal("join-server-modal");
+    };
+
+    async function joinServerByCode(code) {
+      const invSnap = await getDoc(pubDoc("invites", code));
+      let targetServerId = invSnap.exists() ? invSnap.data().serverId : null;
+
+      if (!targetServerId) {
+        const byCode = state.allServers.find((s) => (s.inviteCode || "").toUpperCase() === code || s.id === code);
+        targetServerId = byCode?.id;
+      }
+
+      if (!targetServerId) {
+        showToast(`Invalid invite code "${code}".`, "error");
+        return;
+      }
+
+      await updateDoc(pubDoc("servers", targetServerId), {
+        members: arrayUnion(state.currentUser.uid)
+      });
+      await updateDoc(pubDoc("users", state.currentUser.uid), {
+        joinedServers: arrayUnion(targetServerId)
+      });
+
+      selectServer(targetServerId);
+      showToast("Joined server!", "success");
+    }
+
+    window.openCreateChannelModal = function(preselectedCat = "Text Channels") {
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      const cats = srv?.categories || ["Text Channels", "Voice Channels"];
+      const sel = document.getElementById("new-channel-category");
+      sel.innerHTML = cats.map((c) => `<option value="${escapeHtml(c)}" ${c === preselectedCat ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+      openModal("create-channel-modal");
+    };
+
+    window.submitCreateChannel = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById("new-channel-name").value.trim().toLowerCase().replace(/\s+/g, "-");
+      const type = document.querySelector('input[name="channel-type"]:checked').value;
+      const category = document.getElementById("new-channel-category").value;
+      const topic = document.getElementById("new-channel-topic").value.trim();
+
+      if (!name || !state.activeServerId) return;
+
+      const chRef = await addDoc(pubCol("channels"), {
+        serverId: state.activeServerId,
+        name,
+        type,
+        category,
+        topic,
+        createdAt: serverTimestamp()
+      });
+
+      closeModal("create-channel-modal");
+      document.getElementById("new-channel-name").value = "";
+      document.getElementById("new-channel-topic").value = "";
+      selectChannel(chRef.id);
+      showToast(`Channel #${name} created!`, "success");
+    };
+
+    window.openCreateCategoryModal = function() {
+      openModal("create-category-modal");
+    };
+
+    window.submitCreateCategory = async function(e) {
+      e.preventDefault();
+      const cat = document.getElementById("new-category-name").value.trim();
+      if (!cat || !state.activeServerId) return;
+      await updateDoc(pubDoc("servers", state.activeServerId), {
+        categories: arrayUnion(cat)
+      });
+      closeModal("create-category-modal");
+      document.getElementById("new-category-name").value = "";
+      showToast(`Category "${cat}" added!`, "success");
+    };
+
+    window.openServerSettingsModal = function() {
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      if (!srv) return;
+      document.getElementById("edit-server-name").value = srv.name;
+      document.getElementById("edit-server-icon").value = srv.icon || "";
+      renderServerRolesList(srv);
+      openModal("server-settings-modal");
+    };
+
+    window.saveServerGeneralSettings = async function() {
+      const name = document.getElementById("edit-server-name").value.trim();
+      const icon = document.getElementById("edit-server-icon").value.trim();
+      if (!name || !state.activeServerId) return;
+      await updateDoc(pubDoc("servers", state.activeServerId), { name, icon });
+      showToast("Server settings updated!", "success");
+    };
+
+    function renderServerRolesList(srv) {
+      const list = document.getElementById("server-roles-list");
+      const roles = srv.roles || [];
+      list.innerHTML = roles.map((r) => `
+        <div class="flex items-center justify-between bg-[#1e1f22] px-3 py-2 rounded-xl border border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full" style="background:${r.color}"></span>
+            <span class="text-xs font-bold text-white">${escapeHtml(r.name)}</span>
+          </div>
+          <button onclick="deleteServerRole('${r.id}')" class="text-xs text-yc-red hover:underline">Remove</button>
+        </div>
+      `).join("");
+    }
+
+    window.createServerRole = async function() {
+      const name = document.getElementById("new-role-name").value.trim();
+      const color = document.getElementById("new-role-color").value;
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      if (!name || !srv) return;
+
+      const newRole = { id: "role-" + Date.now(), name, color };
+      const updated = [...(srv.roles || []), newRole];
+      await updateDoc(pubDoc("servers", srv.id), { roles: updated });
+      document.getElementById("new-role-name").value = "";
+      renderServerRolesList({ ...srv, roles: updated });
+      showToast(`Role "${name}" created!`, "success");
+    };
+
+    window.deleteServerRole = async function(roleId) {
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      if (!srv) return;
+      const updated = (srv.roles || []).filter((r) => r.id !== roleId);
+      await updateDoc(pubDoc("servers", srv.id), { roles: updated });
+      renderServerRolesList({ ...srv, roles: updated });
+    };
+
+    window.leaveCurrentServer = async function() {
+      if (!state.activeServerId || state.activeServerId === "yapcord-hq") return;
+      await updateDoc(pubDoc("servers", state.activeServerId), {
+        members: arrayRemove(state.currentUser.uid)
+      });
+      selectHome();
+      showToast("Left server.");
+    };
+
+    window.deleteCurrentServer = async function() {
+      if (!state.activeServerId || state.activeServerId === "yapcord-hq") return;
+      await deleteDoc(pubDoc("servers", state.activeServerId));
+      selectHome();
+      showToast("Server deleted.");
+    };
+
+    // Group DM Creation
+    window.submitCreateGroupDM = async function() {
+      const name = document.getElementById("group-dm-name").value.trim() || "Group Chat";
+      const checked = Array.from(document.querySelectorAll(".gdm-user-cb:checked")).map((cb) => cb.value);
+      if (checked.length === 0) {
+        showToast("Select at least one user.", "error");
+        return;
+      }
+      const participants = [state.currentUser.uid, ...checked];
+      const dmRef = await addDoc(pubCol("directMessages"), {
+        isGroup: true,
+        name,
+        participants,
+        createdAt: serverTimestamp()
+      });
+      closeModal("create-group-dm-modal");
+      openDmThread(dmRef.id);
+      showToast(`Group "${name}" created!`, "success");
+    };
+
+    // =========================================================================
+    // 14. USER PROFILE MODAL & USER SETTINGS + ADMIN PANEL
+    // =========================================================================
+    let inspectedProfileUid = null;
+    window.openUserProfileModal = function(uid) {
+      const u = state.usersMap[uid];
+      if (!u) return;
+      inspectedProfileUid = uid;
+
+      document.getElementById("profile-modal-avatar").src = u.avatar;
+      document.getElementById("profile-modal-displayname").textContent = u.displayName || u.username;
+      document.getElementById("profile-modal-username").textContent = `@${u.username}`;
+      document.getElementById("profile-modal-status").textContent = u.customStatus || u.presence || "Online";
+      document.getElementById("profile-modal-bio").textContent = u.bio || "No bio set.";
+      document.getElementById("profile-modal-admin-badge").classList.toggle("hidden", !u.isAdmin);
+
+      const flairEl = document.getElementById("profile-modal-flair");
+      if (u.flair && u.flair !== "None") {
+        flairEl.textContent = u.flair;
+        flairEl.classList.remove("hidden");
+      } else {
+        flairEl.classList.add("hidden");
+      }
+
+      const dmBtn = document.getElementById("profile-modal-dm-btn");
+      dmBtn.classList.toggle("hidden", uid === state.currentUser?.uid);
+      dmBtn.onclick = () => startDirectMessage(uid);
+
+      // Role Assignment Dropdown if viewing inside a server
+      const srv = state.servers.find((s) => s.id === state.activeServerId);
+      const canAssign = srv && (srv.ownerId === state.currentUser?.uid || state.profile?.isAdmin);
+      const roleWrap = document.getElementById("profile-modal-role-assign");
+      if (canAssign && srv.roles?.length > 0) {
+        roleWrap.classList.remove("hidden");
+        const sel = document.getElementById("profile-modal-role-select");
+        const currentRole = srv.memberRoles?.[uid] || "";
+        sel.innerHTML = `<option value="">No Custom Role</option>` +
+          srv.roles.map((r) => `<option value="${r.id}" ${r.id === currentRole ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("");
+      } else {
+        roleWrap.classList.add("hidden");
+      }
+
+      openModal("user-profile-modal");
+    };
+
+    window.assignMemberRoleFromModal = async function() {
+      if (!inspectedProfileUid || !state.activeServerId) return;
+      const roleId = document.getElementById("profile-modal-role-select").value;
+      await updateDoc(pubDoc("servers", state.activeServerId), {
+        [`memberRoles.${inspectedProfileUid}`]: roleId || null
+      });
+      showToast("Member role updated!", "success");
+    };
+
+    window.openStatusPicker = function() {
+      openSettingsModal("account");
+    };
+
+    window.openSettingsModal = function(tab = "account") {
+      if (state.profile) {
+        document.getElementById("settings-avatar-preview").src = state.profile.avatar;
+        document.getElementById("settings-avatar-url").value = state.profile.avatar;
+        document.getElementById("settings-display-name").value = state.profile.displayName || state.profile.username;
+        document.getElementById("settings-presence").value = state.profile.presence || "online";
+        document.getElementById("settings-custom-status").value = state.profile.customStatus || "";
+        document.getElementById("settings-bio").value = state.profile.bio || "";
+      }
+      renderAppearanceControls();
+      switchSettingsTab(tab);
+      openModal("settings-modal");
+    };
+
+    window.switchSettingsTab = function(tab) {
+      document.querySelectorAll(".settings-pane").forEach((p) => p.classList.add("hidden"));
+      document.getElementById(`spane-${tab}`)?.classList.remove("hidden");
+
+      document.querySelectorAll(".settings-tab-btn").forEach((btn) => {
+        btn.classList.remove("bg-yc-active", "text-white");
+        btn.classList.add("text-yc-muted");
+      });
+      const activeBtn = document.getElementById(`stab-${tab}`);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-yc-active", "text-white");
+        activeBtn.classList.remove("text-yc-muted");
+      }
+      if (tab === "admin") renderAdminPanelLists();
+    };
+
+    window.saveAccountSettings = async function() {
+      const displayName = document.getElementById("settings-display-name").value.trim() || state.profile.username;
+      const avatar = document.getElementById("settings-avatar-url").value.trim() || state.profile.avatar;
+      const presence = document.getElementById("settings-presence").value;
+      const customStatus = document.getElementById("settings-custom-status").value.trim();
+      const bio = document.getElementById("settings-bio").value.trim();
+
+      await updateDoc(pubDoc("users", state.currentUser.uid), {
+        displayName,
+        avatar,
+        presence,
+        customStatus,
+        bio
+      });
+      showToast("Profile saved!", "success");
+    };
+
+    window.updateUserPassword = async function() {
+      const newPw = document.getElementById("settings-new-password").value;
+      if (!newPw || newPw.length < 6) {
+        showToast("Password must be at least 6 characters.", "error");
+        return;
+      }
+      try {
+        await updatePassword(state.currentUser, newPw);
+        document.getElementById("settings-new-password").value = "";
+        showToast("Password updated successfully!", "success");
+      } catch (e) {
+        showToast("Please re-login before changing password: " + e.message, "error");
+      }
+    };
+
+    function renderAppearanceControls() {
+      // Avatar Presets
+      document.getElementById("avatar-presets-row").innerHTML = AVATAR_PRESETS.map((url) => `
+        <img src="${url}" onclick="document.getElementById('settings-avatar-url').value='${url}'; document.getElementById('settings-avatar-preview').src='${url}'"
+          class="w-8 h-8 rounded-full cursor-pointer border border-white/20 hover:scale-110 transition" />
+      `).join("");
+
+      // Accent Swatches
+      document.getElementById("accent-swatches").innerHTML = ACCENT_THEMES.map((t) => `
+        <button onclick="setAccentTheme('${t.hex}', '${t.hover}')"
+          class="px-3 py-2 rounded-xl border ${state.prefs.accent === t.hex ? "border-white" : "border-white/10"} flex items-center gap-2 text-xs font-semibold bg-[#1e1f22]">
+          <span class="w-4 h-4 rounded-full" style="background:${t.hex}"></span>
+          <span>${t.name}</span>
+        </button>
+      `).join("");
+
+      // Free Profile Flairs
+      document.getElementById("flair-picker-row").innerHTML = PROFILE_FLAIRS.map((fl) => `
+        <button onclick="selectProfileFlair('${fl}')"
+          class="px-3 py-1.5 rounded-xl text-xs border ${state.profile?.flair === fl ? "border-[var(--yc-accent)] bg-[var(--yc-accent)]/20 text-white" : "border-white/10 bg-[#1e1f22] text-yc-muted"}">
+          ${fl}
+        </button>
+      `).join("");
+    }
+
+    window.setAccentTheme = function(hex, hover) {
+      state.prefs.accent = hex;
+      state.prefs.accentHover = hover;
+      applyAppearancePrefs();
+      savePrefsLocal();
+      renderAppearanceControls();
+    };
+
+    window.setMessageDensity = function(density) {
+      state.prefs.density = density;
+      savePrefsLocal();
+      renderMessages();
+      showToast(`Switched to ${density} layout.`);
+    };
+
+    window.setFontScale = function(val) {
+      state.prefs.fontScale = Number(val);
+      applyAppearancePrefs();
+      savePrefsLocal();
+    };
+
+    window.selectProfileFlair = async function(flair) {
+      await updateDoc(pubDoc("users", state.currentUser.uid), { flair });
+      renderAppearanceControls();
+      showToast(`Flair updated to ${flair}!`, "success");
+    };
+
+    // Mic Test in Settings
+    let testStream = null;
+    window.toggleMicTest = async function() {
+      const btn = document.getElementById("btn-mic-test");
+      const bar = document.getElementById("mic-test-meter-bar");
+      if (state.micTestActive) {
+        state.micTestActive = false;
+        btn.textContent = "Start Mic Test";
+        bar.style.width = "0%";
+        if (testStream) testStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      try {
+        testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.micTestActive = true;
+        btn.textContent = "Stop Mic Test";
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ctx.createMediaStreamSource(testStream);
+        const analyser = ctx.createAnalyser();
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const loop = () => {
+          if (!state.micTestActive) return;
+          analyser.getByteFrequencyData(data);
+          const avg = data.reduce((a, b) => a + b, 0) / data.length;
+          bar.style.width = Math.min(100, avg * 2.2) + "%";
+          requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (e) {
+        showToast("Could not access microphone.", "error");
+      }
+    };
+
+    window.setVoiceMode = function(mode) {
+      state.voiceMode = mode;
+      showToast(`Voice mode set to ${mode === "ptt" ? "Push to Talk (Spacebar)" : "Voice Activity"}.`);
+    };
+
+    // Desktop Notifications
+    window.requestDesktopNotifications = async function() {
+      if (!("Notification" in window)) {
+        showToast("Browser notifications are not supported here.", "error");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      state.prefs.desktopNotifs = perm === "granted";
+      savePrefsLocal();
+      showToast(perm === "granted" ? "Desktop notifications enabled!" : "Notification permission denied.", perm === "granted" ? "success" : "error");
+    };
+
+    window.toggleNotificationsPref = function() {
+      requestDesktopNotifications();
+    };
+
+    function triggerDesktopNotif(msg) {
+      if (!state.prefs.desktopNotifs || !("Notification" in window) || Notification.permission !== "granted") return;
+      new Notification(`YapCord • ${msg.senderName}`, {
+        body: msg.content || "Sent an attachment",
+        icon: msg.senderAvatar
+      });
+    }
+
+    // =========================================================================
+    // 15. ADMIN PANEL LOGIC (ORIWERDI / ADMINS)
+    // =========================================================================
+    function renderAdminPanelLists() {
+      if (!state.profile?.isAdmin) return;
+      const users = Object.values(state.usersMap);
+      document.getElementById("admin-user-count").textContent = users.length;
+      document.getElementById("admin-users-list").innerHTML = users.map((u) => `
+        <div class="flex items-center justify-between bg-[#1e1f22] px-3 py-2 rounded-xl border border-white/5 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <img src="${escapeHtml(u.avatar)}" class="w-7 h-7 rounded-full object-cover" />
+            <div class="truncate">
+              <span class="font-bold text-white">${escapeHtml(u.displayName || u.username)}</span>
+              <span class="text-yc-subtle ml-1">@${escapeHtml(u.username)}</span>
+              ${u.isAdmin ? `<span class="ml-1 text-[9px] bg-amber-500/20 text-amber-400 px-1.5 rounded font-bold">ADMIN</span>` : ""}
+            </div>
+          </div>
+          ${u.lowerUsername !== "oriwerdi" ? `
+            <button onclick="toggleUserAdminStatus('${u.uid}', ${!u.isAdmin})"
+              class="px-2.5 py-1 rounded-lg font-semibold ${u.isAdmin ? "bg-yc-red/20 text-yc-red" : "bg-amber-500/20 text-amber-400"}">
+              ${u.isAdmin ? "Revoke Admin" : "Make Admin"}
+            </button>
+          ` : `<span class="text-[10px] text-amber-400 font-bold">Founder</span>`}
+        </div>
+      `).join("");
+
+      document.getElementById("admin-server-count").textContent = state.allServers.length;
+      document.getElementById("admin-servers-list").innerHTML = state.allServers.map((s) => `
+        <div class="flex items-center justify-between bg-[#1e1f22] px-3 py-2 rounded-xl border border-white/5 text-xs">
+          <div>
+            <span class="font-bold text-white">${escapeHtml(s.name)}</span>
+            <span class="text-yc-subtle ml-2">${(s.members || []).length} members</span>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="selectServer('${s.id}'); closeModal('settings-modal')" class="px-2.5 py-1 rounded-lg bg-[var(--yc-accent)] text-white">Inspect</button>
+            ${s.id !== "yapcord-hq" ? `<button onclick="adminDeleteServer('${s.id}')" class="px-2.5 py-1 rounded-lg bg-yc-red/20 text-yc-red">Delete</button>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.toggleUserAdminStatus = async function(uid, makeAdmin) {
+      if (!state.profile?.isAdmin) return;
+      await updateDoc(pubDoc("users", uid), {
+        isAdmin: makeAdmin,
+        role: makeAdmin ? "admin" : "member"
+      });
+      showToast(makeAdmin ? "User promoted to Admin!" : "Admin role revoked.", "success");
+    };
+
+    window.adminDeleteServer = async function(serverId) {
+      if (!state.profile?.isAdmin || serverId === "yapcord-hq") return;
+      await deleteDoc(pubDoc("servers", serverId));
+      showToast("Server removed by Admin.");
+    };
+
+    window.sendGlobalAnnouncement = async function() {
+      if (!state.profile?.isAdmin) return;
+      const text = document.getElementById("admin-announcement-input").value.trim();
+      if (!text) return;
+      await setDoc(pubDoc("appConfig", "global"), { announcement: text }, { merge: true });
+      document.getElementById("admin-announcement-input").value = "";
+      showToast("Global announcement broadcasted!", "success");
+    };
+
+    window.clearGlobalAnnouncement = async function() {
+      if (!state.profile?.isAdmin) return;
+      await setDoc(pubDoc("appConfig", "global"), { announcement: "" }, { merge: true });
+      showToast("Announcement cleared.");
+    };
+
+    window.dismissAnnouncement = function() {
+      document.getElementById("announcement-banner").classList.add("hidden");
+    };
+
+    // =========================================================================
+    // 16. MODALS, MOBILE DRAWERS & INITIALIZATION
+    // =========================================================================
+    window.openModal = function(id) {
+      if (id === "join-server-modal") {
+        const list = document.getElementById("discover-servers-list");
+        list.innerHTML = state.allServers.map((s) => `
+          <div class="flex items-center justify-between bg-[#1e1f22] px-3 py-2 rounded-lg text-xs">
+            <span class="font-semibold text-white">${escapeHtml(s.name)}</span>
+            <button type="button" onclick="joinServerByCode('${s.inviteCode || s.id}'); closeModal('join-server-modal')"
+              class="px-2.5 py-1 rounded bg-[var(--yc-accent)] text-white font-semibold">Join</button>
+          </div>
+        `).join("");
+      }
+      if (id === "create-group-dm-modal") {
+        const list = document.getElementById("group-dm-users-checklist");
+        const others = Object.values(state.usersMap).filter((u) => u.uid !== state.currentUser?.uid);
+        list.innerHTML = others.map((u) => `
+          <label class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-yc-hover cursor-pointer text-xs">
+            <input type="checkbox" value="${u.uid}" class="gdm-user-cb accent-[var(--yc-accent)]" />
+            <img src="${escapeHtml(u.avatar)}" class="w-6 h-6 rounded-full" />
+            <span class="text-white font-medium">${escapeHtml(u.displayName || u.username)}</span>
+          </label>
+        `).join("");
+      }
+      document.getElementById(id).classList.remove("hidden");
+    };
+
+    window.closeModal = function(id) {
+      document.getElementById(id)?.classList.add("hidden");
+    };
+
+    window.openLeftDrawer = function() {
+      document.getElementById("left-drawer").classList.remove("-translate-x-full");
+      document.getElementById("mobile-backdrop").classList.remove("hidden");
+    };
+
+    window.toggleMemberSidebar = function() {
+      const sb = document.getElementById("member-sidebar");
+      const isMobile = window.innerWidth < 1024;
+      if (isMobile) {
+        sb.classList.remove("translate-x-full");
+        document.getElementById("mobile-backdrop").classList.remove("hidden");
+      } else {
+        sb.classList.toggle("hidden");
+      }
+    };
+
+    window.closeMobileDrawers = function() {
+      document.getElementById("left-drawer").classList.add("-translate-x-full");
+      document.getElementById("member-sidebar").classList.add("translate-x-full");
+      document.getElementById("mobile-backdrop").classList.add("hidden");
+    };
+
+    window.toggleQuickEmojiPicker = function() {
+      const pop = document.getElementById("composer-emoji-popover");
+      pop.innerHTML = QUICK_EMOJIS.map((em) => `
+        <button type="button" onclick="insertEmojiToInput('${em}')" class="p-1.5 rounded hover:bg-yc-hover text-base">${em}</button>
+      `).join("");
+      pop.classList.toggle("hidden");
+    };
+
+    window.insertEmojiToInput = function(em) {
+      const inp = document.getElementById("message-input");
+      inp.value += em;
+      inp.focus();
+      document.getElementById("composer-emoji-popover").classList.add("hidden");
+    };
+
+    window.openLightbox = function(url) {
+      document.getElementById("lightbox-img").src = url;
+      openModal("lightbox-modal");
+    };
+
+    // Push-to-Talk Spacebar Listener
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        ["settings-modal", "create-server-modal", "join-server-modal", "invite-modal", "create-channel-modal", "create-category-modal", "server-settings-modal", "user-profile-modal", "lightbox-modal"].forEach(closeModal);
+      }
+      if (e.code === "Space" && state.voiceMode === "ptt" && state.voiceChannelId && document.activeElement.tagName !== "TEXTAREA" && document.activeElement.tagName !== "INPUT") {
+        if (!state.isSpeaking) {
+          state.isSpeaking = true;
+          syncVoiceParticipantState();
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space" && state.voiceMode === "ptt" && state.isSpeaking) {
+        state.isSpeaking = false;
+        syncVoiceParticipantState();
+      }
+    });
+
+    // =========================================================================
+    // 17. BOOTSTRAP AUTH SESSION LISTENER
+    // =========================================================================
+    loadPrefsLocal();
+
+    onAuthStateChanged(auth, async (user) => {
+      const loadingScreen = document.getElementById("loading-screen");
+      const authScreen = document.getElementById("auth-screen");
+      const appShell = document.getElementById("app-shell");
+
+      if (user && !user.isAnonymous) {
+        state.currentUser = user;
+        try {
+          await bootstrapUserRecord(user);
+          startRealtimeListeners();
+          loadingScreen.classList.add("hidden");
+          authScreen.classList.add("hidden");
+          appShell.classList.remove("hidden");
+        } catch (err) {
+          console.error("Bootstrap error:", err);
+          loadingScreen.classList.add("hidden");
+          authScreen.classList.remove("hidden");
+        }
+      } else {
+        state.currentUser = null;
+        state.profile = null;
+        loadingScreen.classList.add("hidden");
+        appShell.classList.add("hidden");
+        authScreen.classList.remove("hidden");
+      }
+    });
+  </script>
+</body>
+</html>
